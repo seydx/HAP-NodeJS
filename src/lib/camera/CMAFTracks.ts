@@ -79,6 +79,7 @@ const TRUN_SAMPLE_SIZE = 0x200
 const TRUN_SAMPLE_FLAGS = 0x400
 const TRUN_SAMPLE_COMPOSITION_TIME_OFFSET = 0x800
 const SAMPLE_IS_NON_SYNC = 0x10000
+const NTP_UNIX_OFFSET_SECONDS = 2208988800
 
 function boxes(buffer: Buffer, start = 0, end = buffer.length): Box[] {
   const result: Box[] = []
@@ -527,6 +528,21 @@ function trackProducerReference(reference: ProducerReference, referenceTimescale
     : reference.ntp, 8)
   content.writeBigUInt64BE(decodeTime, 16)
   return makeBox('prft', content)
+}
+
+/**
+ * The wall clock of a media segment from its first prft, undefined without one.
+ *
+ * @group Camera Secure Video
+ */
+export function producerTime(segment: Buffer): Date | undefined {
+  const prft = boxes(segment).find(box => box.type === 'prft')
+  if (!prft) {
+    return undefined
+  }
+  const { ntp } = producerReference(segment, prft)
+  const seconds = Number(ntp >> 32n) - NTP_UNIX_OFFSET_SECONDS + Number(ntp & 0xFFFFFFFFn) / 2 ** 32
+  return new Date(seconds * 1000)
 }
 
 /**

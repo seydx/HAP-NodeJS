@@ -1,4 +1,6 @@
+import type { TestSegmentOptions } from '../../test-utils/fmp4.js'
 import type { CMAFRecordingDelegate, CMAFSegment, SecureVideoIngestCredentials } from '../controller/SecureVideoController.js'
+import type { CMAFContentKey } from './CMAFEncryption.js'
 import type { CMAFIngestContext } from './CMAFIngest.js'
 import type { CMAFTrackSegment } from './CMAFTracks.js'
 
@@ -9,6 +11,7 @@ import http2 from 'node:http2'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { initSegment, mediaSegment } from '../../test-utils/fmp4.js'
+import { deriveContentKey } from './CMAFEncryption.js'
 import { buildMediaPlaylist, buildMultivariantPlaylist, CMAFIngest, formatDuration, formatUserAgent, mapStatus } from './CMAFIngest.js'
 import { splitInitSegment, splitMediaSegment } from './CMAFTracks.js'
 import { BufferUploadCommandType, BufferUploadStopAction, CMAFError } from './SecureVideoTypes.js'
@@ -21,6 +24,7 @@ const AUDIO = {
   defaultSampleDuration: 1024,
 }
 const BASE = '/v1/token/'
+const SENSOR_UUID = '6E4A1C2B-0D3F-4A5B-9C8D-7E6F5A4B3C2D'
 
 interface Request {
   path: string
@@ -30,7 +34,7 @@ interface Request {
   body: string
 }
 
-function fragment(seconds: number, nonSyncStart = false): Buffer {
+function fragment(seconds: number, nonSyncStart = false, options: TestSegmentOptions = {}): Buffer {
   return mediaSegment(1, [
     {
       trackId: 1,
@@ -48,7 +52,7 @@ function fragment(seconds: number, nonSyncStart = false): Buffer {
         Buffer.alloc(20, 2),
       ],
     },
-  ])
+  ], options)
 }
 
 function fakeClient(requests: Request[], status: (path: string, attempt: number) => number, attempts: Map<string, number>) {
@@ -83,7 +87,7 @@ function fakeClient(requests: Request[], status: (path: string, attempt: number)
   } as unknown as http2.ClientHttp2Session
 }
 
-function setup(segments: CMAFSegment[], status: (path: string, attempt: number) => number = () => 201) {
+function setup(segments: CMAFSegment[], status: (path: string, attempt: number) => number = () => 201, key?: CMAFContentKey) {
   const requests: Request[] = []
   const events: string[] = []
   const errors: string[] = []
@@ -114,6 +118,8 @@ function setup(segments: CMAFSegment[], status: (path: string, attempt: number) 
       keys: [],
     }) as unknown as SecureVideoIngestCredentials,
     nextSessionNumber: () => ++sessionNumber,
+    contentKey: () => key,
+    sensorUUID: () => SENSOR_UUID,
     reportSessionStart: number => events.push(`start ${number}`),
     reportSessionStop: number => events.push(`stop ${number}`),
     reportError: (number, error, detail) => {
@@ -209,6 +215,7 @@ describe('cMAFIngest', () => {
       '#EXTM3U',
       '#EXT-X-VERSION:11',
       '#EXT-X-TARGETDURATION:5',
+      '#EXT-X-MEDIA-SEQUENCE:1001',
       '#EXT-X-PLAYLIST-TYPE:EVENT',
       '#EXT-X-INDEPENDENT-SEGMENTS',
       '#EXT-X-MAP:URI="high.init"',
@@ -225,6 +232,69 @@ describe('cMAFIngest', () => {
       '#EXT-X-ENDLIST',
       '',
     ])
+  })
+
+  it('seals every object and announces the key, the sensor and the clip start when there is a content key', async () => {
+    const key = deriveContentKey(Buffer.alloc(32, 7), 1n)
+    const ntp = BigInt(Date.UTC(2026, 10, 25, 19, 46, 55) / 1000 + 2208988800) << 32n
+    const init = initSegment([VIDEO, AUDIO])
+    const { requests, done } = setup([
+      {
+        type: 'init',
+        data: init,
+      },
+      {
+        type: 'media',
+        data: fragment(4, false, {
+          prft: { trackId: 1, ntp, mediaTime: 0n },
+        }),
+      },
+      {
+        type: 'media',
+        data: fragment(4),
+        last: true,
+      },
+    ], undefined, key)
+    await done
+
+    const multivariant = requests.find(request => request.path === 'session_1/index.m3u8')!.body
+    expect(multivariant).toContain('#EXT-X-SESSION-KEY:METHOD=AES-256-GCM,URI="hksv3:14000.key"')
+    expect(multivariant).toContain(`#EXT-X-SESSION-DATA:DATA-ID="com.apple.homekit.sensor-id",VALUE="${SENSOR_UUID}"`)
+    const timestamp = /DATA-ID="com\.apple\.encrypted-datetime\.timestamp",VALUE="([^"]+)"/.exec(multivariant)![1]
+    expect(JSON.parse(Buffer.from(timestamp, 'base64').toString('utf8')).kid).toBe('14000')
+
+    const media = requests.filter(request => request.path === 'session_1/high/index.m3u8').map(request => request.body.split('\n'))
+    for (const lines of media) {
+      expect(lines[lines.findIndex(line => line.startsWith('#EXT-X-MAP')) - 1]).toBe('#EXT-X-KEY:METHOD=AES-256-GCM,URI="hksv3:14000.key"')
+    }
+    const [video] = splitInitSegment(init)
+    expect(requests.find(request => request.path === 'session_1/high/high.init')!.body.length).toBe(video.init.length + 32)
+    const [firstVideo] = splitMediaSegment(fragment(4, false, {
+      prft: { trackId: 1, ntp, mediaTime: 0n },
+    }), splitInitSegment(init))
+    expect(requests.find(request => request.path === 'session_1/high/segment_1001.m4s')!.body.length).toBe(firstVideo.data.length + 32)
+  })
+
+  it('uploads in the clear without a content key', async () => {
+    const { requests, done } = setup([
+      {
+        type: 'init',
+        data: initSegment([VIDEO, AUDIO]),
+      },
+      {
+        type: 'media',
+        data: fragment(4),
+      },
+      {
+        type: 'media',
+        data: fragment(4),
+        last: true,
+      },
+    ])
+    await done
+
+    expect(requests.some(request => /EXT-X-(?:SESSION-)?KEY|encrypted-datetime/.test(request.body))).toBe(false)
+    expect(requests.find(request => request.path === 'session_1/high/high.init')!.body.length).toBe(splitInitSegment(initSegment([VIDEO, AUDIO]))[0].init.length)
   })
 
   it('formats durations with five decimals', () => {
@@ -259,9 +329,9 @@ describe('cMAFIngest', () => {
       'session_1/high/high.init video/mp4',
       'session_1/audio1/audio1.init video/mp4',
       'session_1/high/segment_1001.m4s video/iso.segment 4.00000',
-      'session_1/audio1/segment_1001.m4s video/iso.segment 0.03200',
+      'session_1/audio1/segment_1001.m4s video/iso.segment 4.00000',
       'session_1/high/segment_1002.m4s video/iso.segment 4.00000',
-      'session_1/audio1/segment_1002.m4s video/iso.segment 0.03200',
+      'session_1/audio1/segment_1002.m4s video/iso.segment 4.00000',
       'session_1/high/index.m3u8 application/vnd.apple.mpegurl',
       'session_1/audio1/index.m3u8 application/vnd.apple.mpegurl',
     ])

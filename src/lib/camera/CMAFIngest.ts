@@ -1,4 +1,5 @@
 import type { CMAFRecordingDelegate, CMAFSegment, SecureVideoIngestCredentials, SecureVideoUserAgent } from '../controller/SecureVideoController.js'
+import type { CMAFContentKey } from './CMAFEncryption.js'
 import type { CMAFTrack, CMAFTrackSegment } from './CMAFTracks.js'
 import type { BufferUploadCommandRequest } from './SecureVideoTypes.js'
 
@@ -7,7 +8,8 @@ import http2 from 'node:http2'
 
 import createDebug from 'debug'
 
-import { splitInitSegment, splitMediaSegment } from './CMAFTracks.js'
+import { CMAF_ENCRYPTION_METHOD, sealObject, sealTimestamp } from './CMAFEncryption.js'
+import { producerTime, splitInitSegment, splitMediaSegment } from './CMAFTracks.js'
 import { BufferUploadCommandType, CMAFError } from './SecureVideoTypes.js'
 
 const debug = createDebug('HAP-NodeJS:SecureVideo:Ingest')
@@ -40,10 +42,27 @@ export interface CMAFIngestContext {
   credentials(): SecureVideoIngestCredentials
   /** the number of the next CMAF session: starts at 1 for a new publishing point, persisted, never reused */
   nextSessionNumber(): bigint
+  /** the key of the current Camera Key; without one the clip is uploaded unencrypted */
+  contentKey(): CMAFContentKey | undefined
+  /** sent as `com.apple.homekit.sensor-id` */
+  sensorUUID(): string
   reportSessionStart(cmafSessionId: bigint): void
   reportSessionStop(cmafSessionId: bigint): void
   /** `detail` names the failed request or the transport error, for logging only */
   reportError(cmafSessionId: bigint, error: CMAFError, detail?: string): void
+}
+
+/**
+ * What the multivariant playlist carries besides the tracks.
+ *
+ * @group Camera Secure Video
+ */
+export interface CMAFSessionData {
+  key?: CMAFContentKey
+  /** `com.apple.homekit.sensor-id` */
+  sensorUUID?: string
+  /** start of the session's first segment, sealed as `com.apple.encrypted-datetime.timestamp` */
+  start?: Date
 }
 
 interface UploadSession {
@@ -67,13 +86,14 @@ interface CMAFSession {
   durations: Map<number, number[]>
   /** tracks whose initial media playlist was accepted; only those get a final playlist */
   opened: Set<number>
+  key?: CMAFContentKey
   failed: boolean
   ended: boolean
 }
 
 interface PreparedSegment {
   parts: CMAFTrackSegment[]
-  /** seconds, the longest track */
+  /** seconds, the video track or else the longest one */
   duration: number
 }
 
@@ -161,7 +181,13 @@ function appendSegment(target: PreparedSegment, source: PreparedSegment): void {
       samples: existing.samples + part.samples,
     }
   }
-  target.duration = target.parts.reduce((longest, part) => Math.max(longest, part.duration), 0)
+  target.duration = segmentDuration(target.parts)
+}
+
+// every track declares the video duration, the server pads a shorter track and leaves a gap in the clip
+function segmentDuration(parts: CMAFTrackSegment[]): number {
+  return parts.find(part => part.track.kind === 'video')?.duration
+    ?? parts.reduce((longest, part) => Math.max(longest, part.duration), 0)
 }
 
 function sleep(ms: number): Promise<void> {
@@ -225,7 +251,7 @@ export function formatUserAgent(agent: SecureVideoUserAgent): string {
  *
  * @group Camera Secure Video
  */
-export function buildMultivariantPlaylist(tracks: CMAFTrack[], segments: CMAFTrackSegment[][]): string {
+export function buildMultivariantPlaylist(tracks: CMAFTrack[], segments: CMAFTrackSegment[][], sessionData: CMAFSessionData = {}): string {
   const video = tracks.filter(track => track.kind === 'video')
   if (!video.length) {
     throw new Error('a CMAF session needs a video track')
@@ -239,6 +265,7 @@ export function buildMultivariantPlaylist(tracks: CMAFTrack[], segments: CMAFTra
     '#EXTM3U',
     `#EXT-X-VERSION:${HLS_VERSION}`,
     '#EXT-X-INDEPENDENT-SEGMENTS',
+    ...sessionDataLines(sessionData),
     '',
   ]
   if (audio.length) {
@@ -293,14 +320,19 @@ export function buildMultivariantPlaylist(tracks: CMAFTrack[], segments: CMAFTra
  *
  * @group Camera Secure Video
  */
-export function buildMediaPlaylist(track: CMAFTrack, targetDuration: number, durations?: number[]): string {
+export function buildMediaPlaylist(track: CMAFTrack, targetDuration: number, durations?: number[], key?: CMAFContentKey): string {
   const target = Math.max(targetDuration, ...(durations ?? []).map(Math.round))
   const lines = [
     '#EXTM3U',
     `#EXT-X-VERSION:${HLS_VERSION}`,
     `#EXT-X-TARGETDURATION:${target}`,
+    // without it the server answers the track playlists with 404, although every upload got a 201
+    `#EXT-X-MEDIA-SEQUENCE:${FIRST_SEGMENT_NUMBER}`,
     '#EXT-X-PLAYLIST-TYPE:EVENT',
     '#EXT-X-INDEPENDENT-SEGMENTS',
+    ...(key
+      ? [`#EXT-X-KEY:${keyAttributes(key)}`]
+      : []),
     `#EXT-X-MAP:URI=${quote(`${track.name}.init`)}`,
   ]
   if (durations) {
@@ -311,6 +343,30 @@ export function buildMediaPlaylist(track: CMAFTrack, targetDuration: number, dur
   }
   lines.push('')
   return lines.join('\n')
+}
+
+function sessionDataLines({ key, sensorUUID, start }: CMAFSessionData): string[] {
+  return [
+    ...(key
+      ? [`#EXT-X-SESSION-KEY:${keyAttributes(key)}`]
+      : []),
+    ...(sensorUUID
+      ? [`#EXT-X-SESSION-DATA:DATA-ID="com.apple.homekit.sensor-id",VALUE=${quote(sensorUUID)}`]
+      : []),
+    ...(key && start
+      ? [`#EXT-X-SESSION-DATA:DATA-ID="com.apple.encrypted-datetime.timestamp",VALUE=${quote(sealTimestamp(key, start))}`]
+      : []),
+  ]
+}
+
+function seal(key: CMAFContentKey | undefined, data: Buffer): Buffer {
+  return key
+    ? sealObject(key, data)
+    : data
+}
+
+function keyAttributes(key: CMAFContentKey): string {
+  return `METHOD=${CMAF_ENCRYPTION_METHOD},URI=${quote(key.uri)}`
 }
 
 function trailingSlash(pathname: string): string {
@@ -355,7 +411,8 @@ export function mapStatus(status: number): CMAFError {
  * Uploads HomeKit Secure Video clips to the CMAF publishing point following DASH-IF ingest interface 2 for HLS with the
  * deviations of the Matter 1.6.1 Push AV Stream Transport cluster. The media is supplied by a
  * {@link CMAFRecordingDelegate} as muxed fMP4; this splits it into one CMAF track per media type and PUTs the playlists
- * and segments over HTTP/2 with the client certificate the controller manages. Segments are uploaded in the clear.
+ * and segments over HTTP/2 with the client certificate the controller manages. Once the home hub has written a Camera
+ * Key, every object is sealed with the content key derived from it.
  *
  * @group Camera Secure Video
  */
@@ -434,6 +491,7 @@ export class CMAFIngest {
       ca: publishingPoint.serverCACertificates.map(toPem),
     }, this.context.userAgent())
 
+    const key = this.context.contentKey()
     const clip = this.delegate.streamClip({ command: request, signal: session.abort.signal })
     let tracks: CMAFTrack[] = []
     let targetDuration = 0
@@ -455,7 +513,7 @@ export class CMAFIngest {
           : { ...part, duration: fallback }))
         return {
           parts,
-          duration: parts.reduce((longest, part) => Math.max(longest, part.duration), 0),
+          duration: segmentDuration(parts),
         }
       }
 
@@ -509,7 +567,7 @@ export class CMAFIngest {
           // the target duration must not change once announced, the headroom absorbs keyframe jitter
           targetDuration ||= Math.ceil(segment.duration) + 1
           const known = [segment, ...window].map(entry => entry.parts)
-          current = await this.beginSession(connection, base, tracks, known, targetDuration, reserved ?? this.context.nextSessionNumber())
+          current = await this.beginSession(connection, base, tracks, known, targetDuration, reserved ?? this.context.nextSessionNumber(), key)
           reserved = undefined
           if (current.failed) {
             return
@@ -517,7 +575,7 @@ export class CMAFIngest {
         }
 
         const active = current
-        await Promise.all(segment.parts.map(part => this.putSegment(connection, active, part)))
+        await Promise.all(segment.parts.map(part => this.putSegment(connection, active, part, segment.duration)))
         if (active.failed) {
           return
         }
@@ -559,7 +617,7 @@ export class CMAFIngest {
   }
 
   private async beginSession(connection: IngestConnection, base: string, tracks: CMAFTrack[], known: CMAFTrackSegment[][], targetDuration: number,
-    number: bigint): Promise<CMAFSession> {
+    number: bigint, key?: CMAFContentKey): Promise<CMAFSession> {
     const session: CMAFSession = {
       number,
       prefix: `${base}session_${number}/`,
@@ -567,37 +625,43 @@ export class CMAFIngest {
       seconds: 0,
       durations: new Map(tracks.map(track => [track.id, []])),
       opened: new Set(),
+      key,
       failed: false,
       ended: false,
     }
     this.context.reportSessionStart(number)
     debug('session %s starting with tracks %s', number, tracks.map(track => track.name).join(', '))
 
-    const multivariant = Buffer.from(buildMultivariantPlaylist(tracks, known))
+    const firstVideo = known[0]?.find(part => part.track.kind === 'video')
+    const multivariant = Buffer.from(buildMultivariantPlaylist(tracks, known, {
+      key,
+      sensorUUID: this.context.sensorUUID(),
+      start: firstVideo && producerTime(firstVideo.data),
+    }))
     if (!(await this.putChecked(connection, session, `${session.prefix}index.m3u8`, multivariant, PLAYLIST_CONTENT_TYPE))) {
       return session
     }
     // Matter 1.6.1 11.7.1.8.2: tracks start after the multivariant playlist, each with its initial playlist and its
     // CMAF header, and are uploaded in parallel
     await Promise.all(tracks.map(async (track) => {
-      const playlist = Buffer.from(buildMediaPlaylist(track, targetDuration))
+      const playlist = Buffer.from(buildMediaPlaylist(track, targetDuration, undefined, key))
       if (!(await this.putChecked(connection, session, `${session.prefix}${track.name}/index.m3u8`, playlist, PLAYLIST_CONTENT_TYPE))) {
         return
       }
       session.opened.add(track.id)
-      await this.putChecked(connection, session, `${session.prefix}${track.name}/${track.name}.init`, track.init, INIT_CONTENT_TYPE)
+      await this.putChecked(connection, session, `${session.prefix}${track.name}/${track.name}.init`, seal(key, track.init), INIT_CONTENT_TYPE)
     }))
     return session
   }
 
-  private async putSegment(connection: IngestConnection, session: CMAFSession, part: CMAFTrackSegment): Promise<void> {
+  private async putSegment(connection: IngestConnection, session: CMAFSession, part: CMAFTrackSegment, duration: number): Promise<void> {
     const durations = session.durations.get(part.track.id)!
     const path = `${session.prefix}${part.track.name}/segment_${FIRST_SEGMENT_NUMBER + durations.length}.m4s`
     const headers = {
-      'x-extinf-duration': formatDuration(part.duration),
+      'x-extinf-duration': formatDuration(duration),
     }
-    if (await this.putChecked(connection, session, path, part.data, SEGMENT_CONTENT_TYPE, headers)) {
-      durations.push(part.duration)
+    if (await this.putChecked(connection, session, path, seal(session.key, part.data), SEGMENT_CONTENT_TYPE, headers)) {
+      durations.push(duration)
     }
   }
 
@@ -612,7 +676,7 @@ export class CMAFIngest {
 
   private async closeTracks(connection: IngestConnection, session: CMAFSession, tracks: CMAFTrack[], targetDuration: number): Promise<void> {
     await Promise.all(tracks.filter(track => session.opened.has(track.id)).map(async (track) => {
-      const playlist = Buffer.from(buildMediaPlaylist(track, targetDuration, session.durations.get(track.id)))
+      const playlist = Buffer.from(buildMediaPlaylist(track, targetDuration, session.durations.get(track.id), session.key))
       if (await this.putChecked(connection, session, `${session.prefix}${track.name}/index.m3u8`, playlist, PLAYLIST_CONTENT_TYPE)) {
         session.opened.delete(track.id)
       }

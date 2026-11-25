@@ -3,7 +3,7 @@ import { Buffer } from 'node:buffer'
 import { describe, expect, it } from 'vitest'
 
 import { initSegment, mediaSegment } from '../../test-utils/fmp4.js'
-import { splitInitSegment, splitMediaSegment } from './CMAFTracks.js'
+import { producerTime, splitInitSegment, splitMediaSegment } from './CMAFTracks.js'
 
 const VIDEO = { id: 1, handler: 'vide' as const, timescale: 90000 }
 const AUDIO = {
@@ -48,6 +48,32 @@ function payload(segment: Buffer): Buffer {
 }
 
 describe('cMAFTracks', () => {
+  it('reads the wall clock of a segment from its prft', () => {
+    const ntp = (BigInt(Date.UTC(2026, 10, 25, 19, 46, 55) / 1000 + 2208988800) << 32n) | (1n << 31n)
+    const segment = mediaSegment(1, [
+      {
+        trackId: 1,
+        durations: [3000],
+        samples: [
+          Buffer.alloc(10),
+        ],
+      },
+    ], {
+      prft: { trackId: 1, ntp, mediaTime: 0n },
+    })
+
+    expect(producerTime(segment)?.toISOString()).toBe('2026-11-25T19:46:55.500Z')
+    expect(producerTime(mediaSegment(1, [
+      {
+        trackId: 1,
+        durations: [3000],
+        samples: [
+          Buffer.alloc(10),
+        ],
+      },
+    ]))).toBeUndefined()
+  })
+
   it('splits the init segment into one init per track', () => {
     const tracks = splitInitSegment(initSegment([VIDEO, AUDIO]))
 

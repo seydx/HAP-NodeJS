@@ -11,6 +11,7 @@ import { EventEmitter } from 'node:events'
 
 import createDebug from 'debug'
 
+import { deriveContentKey } from '../camera/CMAFEncryption.js'
 import { CMAFIngest, formatUserAgent } from '../camera/CMAFIngest.js'
 import { HDSSnapshotTransport } from '../camera/HDSSnapshotTransport.js'
 import { EventTriggerOption, RecordingManagement } from '../camera/RecordingManagement.js'
@@ -751,6 +752,14 @@ export class SecureVideoController extends EventEmitter
         this.stateChangeDelegate?.()
         return this.cmafSessionNumber
       },
+      contentKey: () => {
+        if (this.currentKeyNumber === undefined) {
+          return undefined
+        }
+        const key = this.keys.get(this.currentKeyNumber)
+        return key && deriveContentKey(key, this.currentKeyNumber)
+      },
+      sensorUUID: () => this.options.sensor.uuid,
       reportSessionStart: cmafSessionId => this.pushEvent({ type: CameraBufferEventType.CMAF_SESSION_START, cmafSessionId }),
       reportSessionStop: (cmafSessionId) => {
         this.pushEvent({ type: CameraBufferEventType.CMAF_SESSION_STOP, cmafSessionId })

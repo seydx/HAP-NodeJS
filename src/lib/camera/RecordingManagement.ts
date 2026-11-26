@@ -493,6 +493,7 @@ export class RecordingManagement {
     operatingMode.setCharacteristic(Characteristic.EventSnapshotsActive, true)
     operatingMode.setCharacteristic(Characteristic.HomeKitCameraActive, true)
     operatingMode.setCharacteristic(Characteristic.PeriodicSnapshotsActive, true)
+    operatingMode.setCharacteristic(Characteristic.ManuallyDisabled, Characteristic.ManuallyDisabled.ENABLED)
 
     const dataStreamManagement = new DataStreamManagement()
     recordingManagement.addLinkedService(dataStreamManagement.getService())
@@ -536,20 +537,18 @@ export class RecordingManagement {
       .on(CharacteristicEventTypes.CHANGE, () => this.stateChangeDelegate?.())
 
     this.operatingModeService.getCharacteristic(Characteristic.HomeKitCameraActive)
-      .on(CharacteristicEventTypes.CHANGE, (change) => {
-        for (const service of this.sensorServices) {
-          service.setCharacteristic(Characteristic.StatusActive, !!change.newValue)
-        }
-
-        if (!change.newValue && this.recordingStream) {
-          this.recordingStream.close(HDSProtocolSpecificErrorReason.NOT_ALLOWED)
-        }
-
+      .on(CharacteristicEventTypes.CHANGE, () => {
+        this.applyCameraActive()
         this.stateChangeDelegate?.()
       })
       .setProps({
         adminOnlyAccess: [Access.WRITE],
       })
+
+    if (this.operatingModeService.testCharacteristic(Characteristic.ManuallyDisabled)) {
+      this.operatingModeService.getCharacteristic(Characteristic.ManuallyDisabled)
+        .on(CharacteristicEventTypes.CHANGE, () => this.applyCameraActive())
+    }
 
     this.operatingModeService.getCharacteristic(Characteristic.EventSnapshotsActive)
       .on(CharacteristicEventTypes.CHANGE, () => this.stateChangeDelegate?.())
@@ -565,6 +564,23 @@ export class RecordingManagement {
 
     this.dataStreamManagement
       .onRequestMessage(Protocols.DATA_SEND, Topics.OPEN, this.handleDataSendOpen.bind(this))
+  }
+
+  private get cameraActive(): boolean {
+    return !!this.operatingModeService.getCharacteristic(Characteristic.HomeKitCameraActive).value
+      && !(this.operatingModeService.testCharacteristic(Characteristic.ManuallyDisabled)
+        && this.operatingModeService.getCharacteristic(Characteristic.ManuallyDisabled).value)
+  }
+
+  private applyCameraActive(): void {
+    const active = this.cameraActive
+    for (const service of this.sensorServices) {
+      service.setCharacteristic(Characteristic.StatusActive, active)
+    }
+
+    if (!active && this.recordingStream) {
+      this.recordingStream.close(HDSProtocolSpecificErrorReason.NOT_ALLOWED)
+    }
   }
 
   private handleDataSendOpen(connection: DataStreamConnection, id: number, message: Record<any, any>) {
@@ -596,8 +612,8 @@ export class RecordingManagement {
       return
     }
 
-    if (!this.operatingModeService.getCharacteristic(Characteristic.HomeKitCameraActive).value) {
-      hksvDebug('[HDS %s] rejecting DATA_SEND OPEN: HomeKitCameraActive=false', connection.remoteAddress)
+    if (!this.cameraActive) {
+      hksvDebug('[HDS %s] rejecting DATA_SEND OPEN: camera off (HomeKitCameraActive or ManuallyDisabled)', connection.remoteAddress)
       connection.sendResponse(Protocols.DATA_SEND, Topics.OPEN, id, HDSStatus.PROTOCOL_SPECIFIC_ERROR, {
         status: HDSProtocolSpecificErrorReason.NOT_ALLOWED,
       })
@@ -909,9 +925,7 @@ export class RecordingManagement {
     this.operatingModeService.updateCharacteristic(Characteristic.PeriodicSnapshotsActive, serialized.periodicSnapshotsActive)
 
     this.operatingModeService.updateCharacteristic(Characteristic.HomeKitCameraActive, serialized.homeKitCameraActive)
-    for (const service of this.sensorServices) {
-      service.setCharacteristic(Characteristic.StatusActive, serialized.homeKitCameraActive)
-    }
+    this.applyCameraActive()
 
     try {
       if (this.selectedConfiguration) {
@@ -953,9 +967,7 @@ export class RecordingManagement {
     this.operatingModeService.updateCharacteristic(Characteristic.PeriodicSnapshotsActive, true)
 
     this.operatingModeService.updateCharacteristic(Characteristic.HomeKitCameraActive, true)
-    for (const service of this.sensorServices) {
-      service.setCharacteristic(Characteristic.StatusActive, true)
-    }
+    this.applyCameraActive()
 
     try {
       // notifying the delegate about the updated state

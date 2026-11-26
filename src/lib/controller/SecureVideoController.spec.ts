@@ -253,6 +253,36 @@ describe('secureVideoController', () => {
     expect(webrtc.handleSolicitOffer).not.toHaveBeenCalled()
   })
 
+  it('solicit offer reports privacy mode when the camera is manually disabled', async () => {
+    controller.globalOperatingModeService!.updateCharacteristic(Characteristic.ManuallyDisabled, Characteristic.ManuallyDisabled.DISABLED)
+
+    const offer = parse(await controller.webrtcStreamManagementService!.getCharacteristic(Characteristic.WebRTCSolicitOffer)
+      .handleSetRequest(tlv(1, tlv(1, [0])).toString('base64')))
+    expect(offer[4][0]).toBe(WebRTCSolicitOfferStatus.PRIVACY_MODE_ACTIVE)
+    expect(controller.streamingAllowed()).toBe(false)
+    expect(webrtc.handleSolicitOffer).not.toHaveBeenCalled()
+  })
+
+  it('solicit offer reports privacy mode when the delegate is in privacy mode', async () => {
+    webrtc.privacyModeActive = vi.fn().mockReturnValue(true)
+
+    const offer = parse(await controller.webrtcStreamManagementService!.getCharacteristic(Characteristic.WebRTCSolicitOffer)
+      .handleSetRequest(tlv(1, tlv(1, [0])).toString('base64')))
+    expect(offer[4][0]).toBe(WebRTCSolicitOfferStatus.PRIVACY_MODE_ACTIVE)
+    expect(webrtc.handleSolicitOffer).not.toHaveBeenCalled()
+  })
+
+  it('a manually disabled camera turns its sensors inactive', () => {
+    const operatingMode = accessory.getService(Service.CameraOperatingMode)!
+    const motion = accessory.getService(Service.MotionSensor)!
+
+    operatingMode.updateCharacteristic(Characteristic.ManuallyDisabled, Characteristic.ManuallyDisabled.DISABLED)
+    expect(motion.getCharacteristic(Characteristic.StatusActive).value).toBe(false)
+
+    operatingMode.updateCharacteristic(Characteristic.ManuallyDisabled, Characteristic.ManuallyDisabled.ENABLED)
+    expect(motion.getCharacteristic(Characteristic.StatusActive).value).toBe(true)
+  })
+
   it('event queue notifies, queries and acknowledges', async () => {
     const buffer = controller.bufferManagementService!
     controller.setMotionDetected(true)

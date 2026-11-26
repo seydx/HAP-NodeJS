@@ -173,6 +173,7 @@ export interface WebRTCStreamingDelegate {
   handleReoffer(request: WebRTCReofferRequest): Promise<WebRTCReofferAnswer>
   handleUpdateSession(request: WebRTCUpdateSessionRequest): Promise<void>
   handleEndSession(sessionIdentifier: string): Promise<void>
+  privacyModeActive?(): boolean
 }
 
 /**
@@ -545,8 +546,7 @@ export class SecureVideoController extends EventEmitter
     if (!this.globalOperatingModeService?.getCharacteristic(Characteristic.StreamingEnabled).value) {
       return false
     }
-    if (this.globalOperatingModeService.testCharacteristic(Characteristic.ManuallyDisabled)
-      && this.globalOperatingModeService.getCharacteristic(Characteristic.ManuallyDisabled).value) {
+    if (this.manuallyDisabled) {
       return false
     }
     return !service || !!service.getCharacteristic(Characteristic.StreamingEnabled).value
@@ -1031,6 +1031,7 @@ export class SecureVideoController extends EventEmitter
       service.setCharacteristic(Characteristic.StreamingEnabled, true)
       service.setCharacteristic(Characteristic.CameraOperatingModeIndicator, Characteristic.CameraOperatingModeIndicator.ENABLE)
       service.setCharacteristic(Characteristic.ThirdPartyCameraActive, Characteristic.ThirdPartyCameraActive.ON)
+      service.setCharacteristic(Characteristic.ManuallyDisabled, Characteristic.ManuallyDisabled.ENABLED)
       return service
     })
     this.motionZonesService = ensure('motionZones', () => new Service.CameraMotionZones('', ''))
@@ -1123,6 +1124,12 @@ export class SecureVideoController extends EventEmitter
     }
 
     return { serviceMap, updated }
+  }
+
+  private get manuallyDisabled(): boolean {
+    const operatingMode = this.globalOperatingModeService
+    return !!operatingMode?.testCharacteristic(Characteristic.ManuallyDisabled)
+      && !!operatingMode.getCharacteristic(Characteristic.ManuallyDisabled).value
   }
 
   private updateStatusActive(): void {
@@ -1249,8 +1256,9 @@ export class SecureVideoController extends EventEmitter
     const options = decodeWebRTCSolicitOffer(value)
     const delegate = this.options.webrtc.delegate
 
-    if (!this.streamingAllowed(this.webrtcStreamManagementService)) {
-      const status = !this.homeKitCameraActive
+    const privacyMode = !this.homeKitCameraActive || this.manuallyDisabled || !!delegate.privacyModeActive?.()
+    if (privacyMode || !this.streamingAllowed(this.webrtcStreamManagementService)) {
+      const status = privacyMode
         ? WebRTCSolicitOfferStatus.PRIVACY_MODE_ACTIVE
         : WebRTCSolicitOfferStatus.ERROR
       return encodeWebRTCSolicitOfferResponse({ status })

@@ -3,7 +3,7 @@ import type { Mock, Mocked } from 'vitest'
 import { Buffer } from 'node:buffer'
 import crypto from 'node:crypto'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Accessory } from '../Accessory.js'
 import {
@@ -13,7 +13,9 @@ import {
   CameraBufferEventType,
   CameraRecordingOptions,
   CameraVideoQuality,
+  CMAFError,
   decodeBufferEventCommandResponse,
+  encodeCameraClientCertificate,
   H264Level,
   H264Profile,
   MediaContainerType,
@@ -32,6 +34,16 @@ import { CameraRecordingDelegate, ResourceRequestReason } from './CameraControll
 import { MultiTierRTPStreamingDelegate, SecureVideoController, SecureVideoControllerOptions, WebRTCStreamingDelegate } from './SecureVideoController.js'
 
 import '../definitions/index.js'
+
+// self-signed, valid for 60 days
+const CERTIFICATE = Buffer.from([
+  'MIIBVTCB/KADAgECAhQd0k8O7NsMYXXN7jxtTVfLD+SQjzAKBggqhkjOPQQDAjARMQ8wDQYDVQQDDAZjYW1lcmEwHhcNMjYxMTI5',
+  'MDAxOTE4WhcNMjcwMTI4MDAxOTE4WjARMQ8wDQYDVQQDDAZjYW1lcmEwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAATPjA2KDO6W',
+  'vBYqH5Mt7U9fbUScwVY3h45IhudwpDDYPXsK0ui/LMvaZrk6QqoynIysKOcY8mxvZsyL2LRe2NM9ozIwMDAdBgNVHQ4EFgQU/cof',
+  'B4/OltisB8BhInfaKQl9umAwDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAgNIADBFAiBKR9gRlKuuDCWsi5MsRU+N/GJBrR7Y',
+  'I5+D7GyhwyxiaQIhAOVr9oQAU36XP/+fK0WqvfqgCLMO8Ov8cVfGib6g5iMx',
+].join(''), 'base64')
+const DAY = 24 * 60 * 60 * 1000
 
 const recordingOptions: CameraRecordingOptions = {
   prebufferLength: 4000,
@@ -82,12 +94,25 @@ function parse(value: unknown): Record<number, Buffer> {
   return result
 }
 
+async function provision(controller: SecureVideoController, certificate: Buffer): Promise<void> {
+  await controller.clientCertificateManagementService!.getCharacteristic(Characteristic.CameraClientCertificate)
+    .handleSetRequest(encodeCameraClientCertificate({ clientCertificate: certificate }).toString('base64'))
+  await controller.bufferManagementService!.getCharacteristic(Characteristic.CameraRecordingPublishingPoint)
+    .handleSetRequest(tlv(1, Buffer.from('https://ingest.example.com/x/')).toString('base64'))
+  await controller.keyManagementService!.getCharacteristic(Characteristic.CameraKey).handleSetRequest(
+    Buffer.concat([
+      tlv(1, Buffer.alloc(16, 7)),
+      tlv(2, [3]),
+    ]).toString('base64'))
+}
+
 describe('secureVideoController', () => {
   let accessory: Accessory
   let controller: SecureVideoController
   let webrtc: Mocked<WebRTCStreamingDelegate>
   let rtp: Mocked<MultiTierRTPStreamingDelegate>
   let snapshot: Mock
+  let options: SecureVideoControllerOptions
 
   beforeEach(() => {
     webrtc = {
@@ -110,7 +135,7 @@ describe('secureVideoController', () => {
 
     snapshot = vi.fn().mockResolvedValue(Buffer.from([0xFF, 0xD8, 0xFF, 0xD9]))
 
-    const options: SecureVideoControllerOptions = {
+    options = {
       sensor: {
         uuid: uuid.generate('sensor'),
         width: 1920,
@@ -182,6 +207,10 @@ describe('secureVideoController', () => {
     accessory = new Accessory('Camera', uuid.generate('camera'))
     controller = new SecureVideoController(options)
     accessory.configureController(controller)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('adds all services from the guide', () => {
@@ -352,15 +381,7 @@ describe('secureVideoController', () => {
     const certificate = controller.clientCertificateManagementService!.getCharacteristic(Characteristic.CameraClientCertificate)
     const publishingPoint = controller.bufferManagementService!.getCharacteristic(Characteristic.CameraRecordingPublishingPoint)
 
-    await certificate.handleSetRequest(Buffer.concat([
-      tlv(1, Buffer.from([1, 2, 3])),
-    ]).toString('base64'))
-    await publishingPoint.handleSetRequest(tlv(1, Buffer.from('https://ingest.example.com/x/')).toString('base64'))
-    await controller.keyManagementService!.getCharacteristic(Characteristic.CameraKey).handleSetRequest(
-      Buffer.concat([
-        tlv(1, Buffer.alloc(16, 7)),
-        tlv(2, [3]),
-      ]).toString('base64'))
+    await provision(controller, Buffer.from([1, 2, 3]))
 
     await expect(certificate.handleSetRequest('')).resolves.toBeUndefined()
     await expect(publishingPoint.handleSetRequest('')).resolves.toBeUndefined()
@@ -447,5 +468,54 @@ describe('secureVideoController', () => {
 
     controller.handleFactoryReset()
     expect(controller.serialize()!.cmafSessionNumber).toBe('0')
+  })
+
+  it('keeps counting cmaf sessions on a new publishing point', async () => {
+    const upload = controller.bufferManagementService!.getCharacteristic(Characteristic.BufferUploadCommand)
+    const publishingPoint = controller.bufferManagementService!.getCharacteristic(Characteristic.CameraRecordingPublishingPoint)
+
+    await publishingPoint.handleSetRequest(tlv(1, Buffer.from('https://ingest.example.com/a/')).toString('base64'))
+    await upload.handleSetRequest(Buffer.concat([
+      tlv(1, [1]),
+      tlv(2, [1]),
+    ]).toString('base64'))
+    await publishingPoint.handleSetRequest(tlv(1, Buffer.from('https://ingest.example.com/b/')).toString('base64'))
+    await upload.handleSetRequest(Buffer.concat([
+      tlv(1, [2]),
+      tlv(2, [1]),
+    ]).toString('base64'))
+
+    expect(controller.serialize()!.cmafSessionNumber).toBe('2')
+  })
+
+  it('asks for new credentials until all three are written, and again a week before the certificate ends', async () => {
+    const end = new Date(new crypto.X509Certificate(CERTIFICATE).validTo).getTime()
+    vi.useFakeTimers({ now: end - 30 * DAY })
+    accessory = new Accessory('Camera', uuid.generate('camera'))
+    controller = new SecureVideoController(options)
+    accessory.configureController(controller)
+    const status = controller.clientCertificateManagementService!.getCharacteristic(Characteristic.CameraClientCertificateStatus)
+    expect(status.value).toBe('AQEB')
+
+    await provision(controller, CERTIFICATE)
+    expect(status.value).toBe('AQEA')
+
+    vi.setSystemTime(end - 8 * DAY)
+    vi.advanceTimersByTime(DAY)
+    expect(status.value).toBe('AQEB')
+  })
+
+  it('asks for new credentials after the publishing point refused the certificate', async () => {
+    vi.useFakeTimers({ now: new Date(new crypto.X509Certificate(CERTIFICATE).validTo).getTime() - 30 * DAY })
+    const status = controller.clientCertificateManagementService!.getCharacteristic(Characteristic.CameraClientCertificateStatus)
+    await provision(controller, CERTIFICATE)
+
+    // @ts-expect-error: private access
+    controller.cmafIngest!.context.reportError(1n, CMAFError.HTTP_INVALID_TOKEN)
+    expect(status.value).toBe('AQEB')
+
+    await controller.clientCertificateManagementService!.getCharacteristic(Characteristic.CameraClientCertificate)
+      .handleSetRequest(encodeCameraClientCertificate({ clientCertificate: CERTIFICATE }).toString('base64'))
+    expect(status.value).toBe('AQEA')
   })
 })

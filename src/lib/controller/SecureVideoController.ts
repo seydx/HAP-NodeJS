@@ -108,6 +108,18 @@ const MAX_QUEUED_EVENTS = 256
 const DEFAULT_MAX_WEBRTC_SESSIONS = 6
 // same budget as the image resource request of the CameraController (8s slow warning + 17s abort)
 const SNAPSHOT_TIMEOUT_MS = 25000
+// hub certificates last 60 days, the camera asks for new ones a week before they end
+const CERTIFICATE_RENEWAL_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
+const CERTIFICATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
+
+// a certificate that does not parse counts as expired, so the hub issues a new one
+function certificateEnd(certificate: Buffer): number {
+  try {
+    return new Date(new crypto.X509Certificate(certificate).validTo).getTime()
+  } catch {
+    return 0
+  }
+}
 
 function setupEndpointsError(sessionIdentifier: string): RTPSetupEndpointsResponse {
   const emptySRTP: RTPSRTPParameters = {
@@ -490,6 +502,9 @@ export class SecureVideoController extends EventEmitter
   private ca?: Buffer
   private readonly keys = new Map<bigint, Buffer>()
   private currentKeyNumber?: bigint
+  // the publishing point refused the certificate, cleared when the hub writes a new one
+  private credentialsRefused = false
+  private certificateCheck?: ReturnType<typeof setInterval>
 
   constructor(options: SecureVideoControllerOptions) {
     super()
@@ -768,6 +783,10 @@ export class SecureVideoController extends EventEmitter
       reportError: (cmafSessionId, error, detail) => {
         this.pushEvent({ type: CameraBufferEventType.CMAF_ERROR, cmafSessionId, error })
         this.options.ingest?.delegate.handleUploadResult?.(cmafSessionId, error, detail)
+        if (error === CMAFError.HTTP_INVALID_TOKEN) {
+          this.credentialsRefused = true
+          this.updateCertificateStatus()
+        }
       },
     })
 
@@ -786,14 +805,11 @@ export class SecureVideoController extends EventEmitter
         ? encodeCameraRecordingPublishingPoint(this.publishingPoint).toString('base64')
         : '')
     this.handleTLVWrite(buffer.getCharacteristic(Characteristic.CameraRecordingPublishingPoint), (value) => {
-      const publishingPoint = value.length
+      // session numbers keep counting on a new publishing point, the ingest refuses a number it has seen for this camera
+      this.publishingPoint = value.length
         ? decodeCameraRecordingPublishingPoint(value)
         : undefined
-      // a new publishing point is a new transport in Matter 1.6.1 terms (11.7.1.6), its session numbers start at 1
-      if (publishingPoint?.url !== this.publishingPoint?.url) {
-        this.cmafSessionNumber = 0n
-      }
-      this.publishingPoint = publishingPoint
+      this.updateCertificateStatus()
       this.options.ingest?.delegate.updatePublishingPoint?.(this.publishingPoint)
       this.stateChangeDelegate?.()
       return undefined
@@ -808,6 +824,7 @@ export class SecureVideoController extends EventEmitter
       if (!value.length) {
         this.keys.clear()
         this.currentKeyNumber = undefined
+        this.updateCertificateStatus()
         this.stateChangeDelegate?.()
         return undefined
       }
@@ -815,13 +832,15 @@ export class SecureVideoController extends EventEmitter
       this.keys.set(keyNumber, key)
       this.currentKeyNumber = keyNumber
       keys.getCharacteristic(Characteristic.CameraKeyID).sendEventNotification(encodeCameraKeyID(keyNumber).toString('base64'))
+      this.updateCertificateStatus()
       this.stateChangeDelegate?.()
       return undefined
     })
 
     const certificates = this.clientCertificateManagementService!
-    certificates.setCharacteristic(Characteristic.CameraClientCertificateStatus,
-      encodeCameraClientCertificateStatus(!this.clientCertificate).toString('base64'))
+    this.updateCertificateStatus()
+    this.certificateCheck = setInterval(() => this.updateCertificateStatus(), CERTIFICATE_CHECK_INTERVAL_MS)
+    this.certificateCheck.unref()
     this.handleTLVWrite(certificates.getCharacteristic(Characteristic.CameraClientCSR), (value) => {
       const nonce = decodeCameraClientCSRRequest(value)
       this.privateKey ??= generateClientKey()
@@ -839,11 +858,19 @@ export class SecureVideoController extends EventEmitter
         : { clientCertificate: undefined, ca: undefined }
       this.clientCertificate = clientCertificate
       this.ca = ca
-      this.setClientCertificateNeedsUpdate(!clientCertificate)
+      this.credentialsRefused = false
+      this.updateCertificateStatus()
       this.options.ingest?.delegate.updateClientCertificate?.(!!clientCertificate)
       this.stateChangeDelegate?.()
       return undefined
     })
+  }
+
+  // the hub provisions certificate, Camera Key and publishing point as a whole, and does so again while this reads true
+  private updateCertificateStatus(): void {
+    const provisioned = !!this.clientCertificate && !!this.publishingPoint && this.currentKeyNumber !== undefined
+    this.setClientCertificateNeedsUpdate(!provisioned || this.credentialsRefused
+      || certificateEnd(this.clientCertificate!) - CERTIFICATE_RENEWAL_WINDOW_MS <= Date.now())
   }
 
   /**
@@ -898,6 +925,7 @@ export class SecureVideoController extends EventEmitter
   }
 
   public handleControllerRemoved(): void {
+    clearInterval(this.certificateCheck)
     this.handleFactoryReset()
     this.snapshotTransport?.destroy()
     this.snapshotTransport = undefined
@@ -929,6 +957,8 @@ export class SecureVideoController extends EventEmitter
     this.ca = undefined
     this.keys.clear()
     this.currentKeyNumber = undefined
+    this.credentialsRefused = false
+    this.updateCertificateStatus()
     this.lastResponses.clear()
   }
 
@@ -1003,7 +1033,7 @@ export class SecureVideoController extends EventEmitter
     this.cmafSessionNumber = BigInt(serialized.cmafSessionNumber ?? '0')
 
     this.bufferManagementService?.updateCharacteristic(Characteristic.BufferEventSequenceNumber, Number(this.eventSequenceNumber & 0xFFFFFFFFn))
-    this.setClientCertificateNeedsUpdate(!this.clientCertificate)
+    this.updateCertificateStatus()
     this.updateStatusActive()
   }
 

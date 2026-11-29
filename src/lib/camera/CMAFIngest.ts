@@ -40,9 +40,9 @@ export interface CMAFIngestContext {
   /** the User-Agent of the next upload, see {@link formatUserAgent} */
   userAgent(): string
   credentials(): SecureVideoIngestCredentials
-  /** the number of the next CMAF session: starts at 1 for a new publishing point, persisted, never reused */
+  /** the number of the next CMAF session: starts at 1 after pairing, persisted, never reused */
   nextSessionNumber(): bigint
-  /** the key of the current Camera Key; without one the clip is uploaded unencrypted */
+  /** the key of the current Camera Key; without one nothing is uploaded */
   contentKey(): CMAFContentKey | undefined
   /** sent as `com.apple.homekit.sensor-id` */
   sensorUUID(): string
@@ -86,7 +86,7 @@ interface CMAFSession {
   durations: Map<number, number[]>
   /** tracks whose initial media playlist was accepted; only those get a final playlist */
   opened: Set<number>
-  key?: CMAFContentKey
+  key: CMAFContentKey
   failed: boolean
   ended: boolean
 }
@@ -359,12 +359,6 @@ function sessionDataLines({ key, sensorUUID, start }: CMAFSessionData): string[]
   ]
 }
 
-function seal(key: CMAFContentKey | undefined, data: Buffer): Buffer {
-  return key
-    ? sealObject(key, data)
-    : data
-}
-
 function keyAttributes(key: CMAFContentKey): string {
   return `METHOD=${CMAF_ENCRYPTION_METHOD},URI=${quote(key.uri)}`
 }
@@ -411,8 +405,8 @@ export function mapStatus(status: number): CMAFError {
  * Uploads HomeKit Secure Video clips to the CMAF publishing point following DASH-IF ingest interface 2 for HLS with the
  * deviations of the Matter 1.6.1 Push AV Stream Transport cluster. The media is supplied by a
  * {@link CMAFRecordingDelegate} as muxed fMP4; this splits it into one CMAF track per media type and PUTs the playlists
- * and segments over HTTP/2 with the client certificate the controller manages. Once the home hub has written a Camera
- * Key, every object is sealed with the content key derived from it.
+ * and segments over HTTP/2 with the client certificate the controller manages. Every object is sealed with the content
+ * key derived from the Camera Key the home hub wrote; without one nothing is uploaded.
  *
  * @group Camera Secure Video
  */
@@ -470,7 +464,8 @@ export class CMAFIngest {
 
   private async upload(request: BufferUploadCommandRequest, session: UploadSession): Promise<void> {
     const { publishingPoint, privateKey, clientCertificate, ca } = this.context.credentials()
-    if (!publishingPoint || !privateKey || !clientCertificate) {
+    const key = this.context.contentKey()
+    if (!publishingPoint || !privateKey || !clientCertificate || !key) {
       debug('upload ignored, ingest is not provisioned')
       this.context.reportError(session.clipId, CMAFError.INVALID_STATE)
       return
@@ -491,7 +486,6 @@ export class CMAFIngest {
       ca: publishingPoint.serverCACertificates.map(toPem),
     }, this.context.userAgent())
 
-    const key = this.context.contentKey()
     const clip = this.delegate.streamClip({ command: request, signal: session.abort.signal })
     let tracks: CMAFTrack[] = []
     let targetDuration = 0
@@ -617,7 +611,7 @@ export class CMAFIngest {
   }
 
   private async beginSession(connection: IngestConnection, base: string, tracks: CMAFTrack[], known: CMAFTrackSegment[][], targetDuration: number,
-    number: bigint, key?: CMAFContentKey): Promise<CMAFSession> {
+    number: bigint, key: CMAFContentKey): Promise<CMAFSession> {
     const session: CMAFSession = {
       number,
       prefix: `${base}session_${number}/`,
@@ -649,7 +643,7 @@ export class CMAFIngest {
         return
       }
       session.opened.add(track.id)
-      await this.putChecked(connection, session, `${session.prefix}${track.name}/${track.name}.init`, seal(key, track.init), INIT_CONTENT_TYPE)
+      await this.putChecked(connection, session, `${session.prefix}${track.name}/${track.name}.init`, sealObject(key, track.init), INIT_CONTENT_TYPE)
     }))
     return session
   }
@@ -660,7 +654,7 @@ export class CMAFIngest {
     const headers = {
       'x-extinf-duration': formatDuration(duration),
     }
-    if (await this.putChecked(connection, session, path, seal(session.key, part.data), SEGMENT_CONTENT_TYPE, headers)) {
+    if (await this.putChecked(connection, session, path, sealObject(session.key, part.data), SEGMENT_CONTENT_TYPE, headers)) {
       durations.push(duration)
     }
   }

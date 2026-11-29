@@ -5,6 +5,7 @@ import type { CMAFIngestContext } from './CMAFIngest.js'
 import type { CMAFTrackSegment } from './CMAFTracks.js'
 
 import { Buffer } from 'node:buffer'
+import { createDecipheriv } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import http2 from 'node:http2'
 
@@ -25,6 +26,7 @@ const AUDIO = {
 }
 const BASE = '/v1/token/'
 const SENSOR_UUID = '6E4A1C2B-0D3F-4A5B-9C8D-7E6F5A4B3C2D'
+const KEY = deriveContentKey(Buffer.alloc(32, 7), 1n)
 
 interface Request {
   path: string
@@ -53,6 +55,16 @@ function fragment(seconds: number, nonSyncStart = false, options: TestSegmentOpt
       ],
     },
   ], options)
+}
+
+function open(body: string): Buffer {
+  const data = Buffer.from(body, 'latin1')
+  const decipher = createDecipheriv('aes-256-gcm', KEY.key, data.subarray(0, 16))
+  decipher.setAuthTag(data.subarray(-16))
+  return Buffer.concat([
+    decipher.update(data.subarray(16, -16)),
+    decipher.final(),
+  ])
 }
 
 function fakeClient(requests: Request[], status: (path: string, attempt: number) => number, attempts: Map<string, number>) {
@@ -87,7 +99,7 @@ function fakeClient(requests: Request[], status: (path: string, attempt: number)
   } as unknown as http2.ClientHttp2Session
 }
 
-function setup(segments: CMAFSegment[], status: (path: string, attempt: number) => number = () => 201, key?: CMAFContentKey) {
+function setup(segments: CMAFSegment[], status: (path: string, attempt: number) => number = () => 201, key: CMAFContentKey | null = KEY) {
   const requests: Request[] = []
   const events: string[] = []
   const errors: string[] = []
@@ -118,7 +130,7 @@ function setup(segments: CMAFSegment[], status: (path: string, attempt: number) 
       keys: [],
     }) as unknown as SecureVideoIngestCredentials,
     nextSessionNumber: () => ++sessionNumber,
-    contentKey: () => key,
+    contentKey: () => key ?? undefined,
     sensorUUID: () => SENSOR_UUID,
     reportSessionStart: number => events.push(`start ${number}`),
     reportSessionStop: number => events.push(`stop ${number}`),
@@ -234,8 +246,7 @@ describe('cMAFIngest', () => {
     ])
   })
 
-  it('seals every object and announces the key, the sensor and the clip start when there is a content key', async () => {
-    const key = deriveContentKey(Buffer.alloc(32, 7), 1n)
+  it('seals every object and announces the key, the sensor and the clip start', async () => {
     const ntp = BigInt(Date.UTC(2026, 10, 25, 19, 46, 55) / 1000 + 2208988800) << 32n
     const init = initSegment([VIDEO, AUDIO])
     const { requests, done } = setup([
@@ -254,7 +265,7 @@ describe('cMAFIngest', () => {
         data: fragment(4),
         last: true,
       },
-    ], undefined, key)
+    ])
     await done
 
     const multivariant = requests.find(request => request.path === 'session_1/index.m3u8')!.body
@@ -275,26 +286,16 @@ describe('cMAFIngest', () => {
     expect(requests.find(request => request.path === 'session_1/high/segment_1001.m4s')!.body.length).toBe(firstVideo.data.length + 32)
   })
 
-  it('uploads in the clear without a content key', async () => {
-    const { requests, done } = setup([
+  it('uploads nothing without a content key', () => {
+    const { requests, events } = setup([
       {
         type: 'init',
         data: initSegment([VIDEO, AUDIO]),
       },
-      {
-        type: 'media',
-        data: fragment(4),
-      },
-      {
-        type: 'media',
-        data: fragment(4),
-        last: true,
-      },
-    ])
-    await done
+    ], undefined, null)
 
-    expect(requests.some(request => /EXT-X-(?:SESSION-)?KEY|encrypted-datetime/.test(request.body))).toBe(false)
-    expect(requests.find(request => request.path === 'session_1/high/high.init')!.body.length).toBe(splitInitSegment(initSegment([VIDEO, AUDIO]))[0].init.length)
+    expect(events).toEqual([`error 1 ${CMAFError.INVALID_STATE}`])
+    expect(requests).toEqual([])
   })
 
   it('formats durations with five decimals', () => {
@@ -440,7 +441,7 @@ describe('cMAFIngest', () => {
 
     const video = requests.filter(request => request.path.startsWith('session_1/high/segment_'))
     expect(video.map(request => `${request.path.split('/').pop()} ${request.extinf}`)).toEqual(['segment_1001.m4s 2.50000', 'segment_1002.m4s 2.00000'])
-    expect(video[0].body.split('moof').length - 1).toBe(2)
+    expect(open(video[0].body).toString('latin1').split('moof').length - 1).toBe(2)
   })
 
   it('sends a request again on a new connection after a server error', async () => {

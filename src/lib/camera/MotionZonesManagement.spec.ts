@@ -1,6 +1,7 @@
 import type { Deferred } from '../../test-utils/settle.js'
 import type { CameraControllerCapabilitiesOptions, CameraControllerOptions, CameraControllerServiceMap } from '../controller/index.js'
 import type { CameraMotionZones } from '../definitions/index.js'
+import type { SerializedService } from '../Service.js'
 import type { CameraZonePolygon, CameraZoneVertex } from './capabilities/index.js'
 import type { MotionZonesManagementState } from './MotionZonesManagement.js'
 
@@ -23,11 +24,12 @@ import {
 } from '../../test-utils/cameraFixtures.js'
 import { detachedReporter } from '../../test-utils/reporterFixtures.js'
 import { deferred, fakeTimeoutSignals, settle } from '../../test-utils/settle.js'
-import { Characteristic } from '../Characteristic.js'
+import { Characteristic, Formats, Perms } from '../Characteristic.js'
 import { CameraController } from '../controller/index.js'
 import { HAPStatus } from '../HAPServer.js'
-import { Service } from '../Service.js'
+import { Service, ServiceEventTypes } from '../Service.js'
 import { HAPConnectionEvent } from '../util/eventedhttp.js'
+import * as uuid from '../util/uuid.js'
 import { CAMERA_SPECIFICATION_VERSION } from './capabilities/cameraSensors.js'
 import { CameraZoneApplicationMethod } from './capabilities/index.js'
 import { decodeCameraZones, encodeCameraZones } from './capabilities/zones.js'
@@ -193,6 +195,71 @@ describe('motionZonesManagement', () => {
       expect(adopted.zones.value).toBe(TRIANGLE)
       expect(saved.getCharacteristic(Characteristic.Version).value).toBe(CAMERA_SPECIFICATION_VERSION)
       expect(adopted.management.serialize()).toEqual(DEFAULT_STATE)
+    })
+
+    it('gives a service saved without Sensor UUID the sensor\'s UUID and its saved Camera Zones Notify, raising no characteristic warning', () => {
+      // A zones service as an accessory cache holds one saved without Sensor UUID, its Camera Zones saved without Notify, read back through the cache's JSON.
+      const json: SerializedService = {
+        displayName: '',
+        UUID: Service.CameraMotionZones.UUID,
+        subtype: FIRST,
+        constructorName: 'CameraMotionZones',
+        hiddenService: false,
+        primaryService: false,
+        characteristics: [
+          {
+            displayName: 'Version',
+            UUID: Characteristic.Version.UUID,
+            eventOnlyCharacteristic: false,
+            constructorName: 'Version',
+            value: CAMERA_SPECIFICATION_VERSION,
+            props: {
+              format: Formats.STRING,
+              perms: [Perms.PAIRED_READ],
+              maxLen: 64,
+            },
+          },
+          {
+            displayName: 'Active',
+            UUID: Characteristic.Active.UUID,
+            eventOnlyCharacteristic: false,
+            constructorName: 'Active',
+            value: Characteristic.Active.INACTIVE,
+            props: {
+              format: Formats.UINT8,
+              perms: [Perms.NOTIFY, Perms.PAIRED_READ, Perms.PAIRED_WRITE],
+              minValue: 0,
+              maxValue: 1,
+              minStep: 1,
+              validValues: [0, 1],
+            },
+          },
+          {
+            displayName: 'Camera Zones',
+            UUID: Characteristic.CameraZones.UUID,
+            eventOnlyCharacteristic: false,
+            constructorName: 'CameraZones',
+            value: TRIANGLE,
+            props: {
+              format: Formats.TLV8,
+              perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE],
+            },
+          },
+        ],
+        optionalCharacteristics: [],
+      }
+      const saved = Service.deserialize(JSON.parse(JSON.stringify(json))) as CameraMotionZones
+      const warnings = vi.fn()
+
+      saved.on(ServiceEventTypes.CHARACTERISTIC_WARNING, warnings)
+
+      const { zones } = harness(saved)
+
+      expect(saved.testCharacteristic(Characteristic.SensorUUID)).toBe(true)
+      expect(saved.getCharacteristic(Characteristic.SensorUUID).value).toBe(uuid.write(FIRST).toString('base64'))
+      expect(new Set(zones.props.perms)).toEqual(new Set([Perms.NOTIFY, Perms.PAIRED_READ, Perms.PAIRED_WRITE]))
+      expect(zones.value).toBe(TRIANGLE)
+      expect(warnings).not.toHaveBeenCalled()
     })
   })
 

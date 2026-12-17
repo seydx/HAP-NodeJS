@@ -121,7 +121,8 @@ interface Constraints {
 
 interface ServiceDefinition {
   Characteristics: {
-    Optional: string[]
+    // A service with no optional characteristic carries no Optional list, which the generator reads as empty.
+    Optional?: string[]
     Required: string[]
   }
   DefaultDescription: string
@@ -381,7 +382,10 @@ for (const [id, definition] of Object.entries(characteristics)) {
       maxValue: definition.MaxValue,
       stepValue: definition.StepValue,
 
-      maxLength: definition.MaxLength,
+      // A characteristic takes maxLen for the string format alone, and Apple states a MaxLength on formats beside it, Sensor UUID's data among them.
+      maxLength: definition.Format === Formats.STRING
+        ? definition.MaxLength
+        : undefined,
 
       validValues,
       validBitMasks,
@@ -421,7 +425,7 @@ for (const [id, definition] of Object.entries(services)) {
     const longUUID = toLongForm(definition.ShortUUID)
 
     const requiredCharacteristics = definition.Characteristics.Required
-    const optionalCharacteristics = definition.Characteristics.Optional
+    const optionalCharacteristics = definition.Characteristics.Optional ?? []
 
     const configurationOverride = ServiceCharacteristicConfigurationOverrides.get(id)
     if (configurationOverride) {
@@ -486,6 +490,15 @@ for (const [id, generated] of ServiceManualAdditions) {
  */
 
 // Every guard runs before the first output file opens: a regeneration that fails one leaves the committed files untouched.
+checkOverrideIds(CHARACTERISTICS, characteristics, [
+  ['CharacteristicNameOverrides', CharacteristicNameOverrides],
+  ['CharacteristicValidValuesOverride', CharacteristicValidValuesOverride],
+  ['CharacteristicOverriding', CharacteristicOverriding],
+])
+checkOverrideIds(SERVICES, services, [
+  ['ServiceNameOverrides', ServiceNameOverrides],
+  ['ServiceCharacteristicConfigurationOverrides', ServiceCharacteristicConfigurationOverrides],
+])
 checkOverlaps(CHARACTERISTICS, plistCharacteristics)
 checkOverlaps(SERVICES, plistServices)
 checkClassNames()
@@ -822,6 +835,18 @@ function checkManualAddition(namespace: Namespace, plist: PlistIndex, id: string
   if (plistId !== undefined && plistId !== id && namespace.overlaps.get(id) !== plistId) {
     throw new Error(`The ${label(namespace, id)} uses UUID ${uuid} of the plist ${namespace.kind} '${plistId}', `
       + `and ${namespace.overlapsName} does not declare the overlap.`)
+  }
+}
+
+// An override names a type the metadata or a manual addition defines. One that names any other id is refused, because the type it overrides is missing from
+// the metadata the generator reads, an older version among them, and the regeneration would drop the type and its difference without a word.
+function checkOverrideIds(namespace: Namespace, plist: Record<string, unknown>, overrides: [name: string, map: ReadonlyMap<string, unknown>][]): void {
+  for (const [name, map] of overrides) {
+    for (const id of map.keys()) {
+      if (!Object.hasOwn(plist, id) && !namespace.manualAdditions.has(id)) {
+        throw new Error(`The ${name} entry for '${id}' overrides a ${namespace.kind} that neither the plist nor a manual addition defines.`)
+      }
+    }
   }
 }
 

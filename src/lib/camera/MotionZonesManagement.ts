@@ -14,6 +14,7 @@ import { CommandQueue } from '../util/commandQueue.js'
 import { counted } from '../util/counted.js'
 import { guardedUpdate } from '../util/guardedUpdate.js'
 import { HapStatusError } from '../util/hapStatusError.js'
+import * as uuid from '../util/uuid.js'
 import { CAMERA_SPECIFICATION_VERSION } from './capabilities/cameraSensors.js'
 import { decodeCameraZones, encodeCameraZones, ZONE_DATA_VERSION } from './capabilities/zones.js'
 import { reconcileSensorServices, sensorServiceKey } from './capabilityKeys.js'
@@ -134,8 +135,8 @@ function messageOf(error: unknown): string {
  * write's status.
  *
  * The accessory answers a hub's write as timed out well before the delegate call bound, while the wait runs on to the bound: a write the hub saw time out
- * still applies when the function settles within the bound, and the hub reads the zones in force back. Camera Zones carries no notify permission, and a hub
- * learns of the zones a restore or a factory reset put in force at its next read. A saved slice a restore refuses stays saved until the camera's next save.
+ * still applies when the function settles within the bound, and the hub reads the zones in force back. A hub subscribed to Camera Zones hears the zones a
+ * restore or a factory reset puts in force. A saved slice a restore refuses stays saved until the camera's next save.
  */
 export class MotionZonesManagement {
   /**
@@ -174,9 +175,9 @@ export class MotionZonesManagement {
   private writeInFlight?: AbortController
 
   /**
-   * Adopts the saved service or builds one, and writes its version to it and the defaults to a service it builds. An adopted service keeps the values it
-   * holds until the restore or the camera's first context writes the zones in force, which means a hub subscribed to it hears no move to the defaults
-   * and back.
+   * Adopts the saved service or builds one, and writes its version and its sensor's UUID to it and the defaults to a service it builds. An adopted service
+   * keeps the values it holds until the restore or the camera's first context writes the zones in force, which means a hub subscribed to it hears no move
+   * to the defaults and back.
    * @param options - The sensor's options.
    * @param service - A saved service to adopt.
    */
@@ -188,7 +189,18 @@ export class MotionZonesManagement {
     this.serviceKey = MotionZonesManagement.serviceKey(this.sensorUUID)
     this.service = service ?? new Service.CameraMotionZones('', this.sensorUUID)
 
+    // A service saved without Sensor UUID gains it through addCharacteristic, where getCharacteristic would add it with a warning, and a saved Camera Zones takes
+    // its definition's permissions, because a save carries the permissions it was saved with and would keep Notify from every installed camera.
+    if (service !== undefined) {
+      if (!service.testCharacteristic(Characteristic.SensorUUID)) {
+        service.addCharacteristic(Characteristic.SensorUUID)
+      }
+
+      service.getCharacteristic(Characteristic.CameraZones).setProps({ perms: new Characteristic.CameraZones().props.perms })
+    }
+
     guardedUpdate(this.service.getCharacteristic(Characteristic.Version), CAMERA_SPECIFICATION_VERSION)
+    guardedUpdate(this.service.getCharacteristic(Characteristic.SensorUUID), uuid.write(this.sensorUUID).toString('base64'))
 
     if (service === undefined) {
       this.project()

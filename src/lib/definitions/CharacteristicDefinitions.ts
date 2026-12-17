@@ -398,6 +398,7 @@ export class BufferActivityCommand extends Characteristic {
     super('Buffer Activity Command', BufferActivityCommand.UUID, {
       format: Formats.TLV8,
       perms: [Perms.PAIRED_WRITE],
+      transient: true,
     })
     this.value = this.getDefaultValue()
   }
@@ -431,6 +432,9 @@ export class BufferEventSequenceNumber extends Characteristic {
     super('Buffer Event Sequence Number', BufferEventSequenceNumber.UUID, {
       format: Formats.UINT32,
       perms: [Perms.NOTIFY, Perms.PAIRED_READ],
+      minValue: 0,
+      maxValue: 4294967295,
+      minStep: 1,
     })
     this.value = this.getDefaultValue()
   }
@@ -626,6 +630,8 @@ export class CameraRecordingPublishingPoint extends Characteristic {
     super('Camera Recording Publishing Point', CameraRecordingPublishingPoint.UUID, {
       format: Formats.TLV8,
       perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE],
+      transient: true,
+      sensitive: true,
     })
     this.value = this.getDefaultValue()
   }
@@ -641,7 +647,7 @@ export class CameraZones extends Characteristic {
   constructor() {
     super('Camera Zones', CameraZones.UUID, {
       format: Formats.TLV8,
-      perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE],
+      perms: [Perms.NOTIFY, Perms.PAIRED_READ, Perms.PAIRED_WRITE],
     })
     this.value = this.getDefaultValue()
   }
@@ -5399,6 +5405,7 @@ export class WebRTCNumberOfActiveSessions extends Characteristic {
       perms: [Perms.NOTIFY, Perms.PAIRED_READ],
       minValue: 0,
       maxValue: 255,
+      minStep: 1,
     })
     this.value = this.getDefaultValue()
   }

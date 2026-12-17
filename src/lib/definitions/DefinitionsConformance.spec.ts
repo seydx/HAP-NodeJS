@@ -9,10 +9,11 @@ import { Service } from '../Service.js'
 import * as definitions from './index.js'
 
 /*
- * The camera definitions held to Apple's HomeKit Secure Video open source compatibility guide. Each characteristic and service row is transcribed from the
- * specification's tables except the Camera Recording Management row, which keeps the characteristics the corpus is committed with, and the R17
- * characteristics the services reuse are held to the UUIDs the corpus already defines them with. Nothing is read from the generator or its configuration:
- * a regeneration that drifts from the specification or from the committed corpus fails here.
+ * The camera definitions held to Apple's HomeKit Secure Video open source compatibility guide and Apple's released HomeKit metadata. Each characteristic and
+ * service row is transcribed from the specification's tables, and follows the released metadata where the metadata differs from them. The Camera Recording
+ * Management row keeps the characteristics the corpus is committed with, and the R17 characteristics the services reuse are held to the UUIDs the corpus
+ * already defines them with. Nothing is read from the generator or its configuration: a regeneration that drifts from the specification, the metadata or
+ * the committed corpus fails here.
  */
 
 interface CharacteristicRow {
@@ -26,6 +27,7 @@ interface CharacteristicRow {
   sensitive?: boolean
   minValue?: number
   maxValue?: number
+  minStep?: number
 }
 
 interface ServiceRow {
@@ -116,6 +118,7 @@ const CAMERA_CHARACTERISTICS: CharacteristicRow[] = [
     UUID: '00008017-0000-1000-8000-0026BB765291',
     format: Formats.TLV8,
     perms: [Perms.PAIRED_WRITE],
+    transient: true,
   },
   {
     displayName: 'Buffer Event Command',
@@ -131,6 +134,9 @@ const CAMERA_CHARACTERISTICS: CharacteristicRow[] = [
     UUID: '00008015-0000-1000-8000-0026BB765291',
     format: Formats.UINT32,
     perms: [Perms.PAIRED_READ, Perms.NOTIFY],
+    minValue: 0,
+    maxValue: 4294967295,
+    minStep: 1,
   },
   {
     displayName: 'Camera Recording Publishing Point',
@@ -138,13 +144,15 @@ const CAMERA_CHARACTERISTICS: CharacteristicRow[] = [
     UUID: '00008016-0000-1000-8000-0026BB765291',
     format: Formats.TLV8,
     perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE],
+    transient: true,
+    sensitive: true,
   },
   {
     displayName: 'Camera Zones',
     type: Characteristic.CameraZones,
     UUID: '00008022-0000-1000-8000-0026BB765291',
     format: Formats.TLV8,
-    perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE],
+    perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.NOTIFY],
   },
   {
     displayName: 'Streaming Enabled',
@@ -200,6 +208,7 @@ const CAMERA_CHARACTERISTICS: CharacteristicRow[] = [
     perms: [Perms.PAIRED_READ, Perms.NOTIFY],
     minValue: 0,
     maxValue: 255,
+    minStep: 1,
   },
   {
     displayName: 'WebRTC Reoffer',
@@ -269,6 +278,7 @@ const EXISTING_CHARACTERISTIC_UUIDS: Record<string, string> = {
   'Motion Detected': '00000022-0000-1000-8000-0026BB765291',
   'Name': '00000023-0000-1000-8000-0026BB765291',
   'Night Vision': '0000011B-0000-1000-8000-0026BB765291',
+  'Operating State Response': '00000232-0000-1000-8000-0026BB765291',
   'Recording Audio Active': '00000226-0000-1000-8000-0026BB765291',
   'Selected Camera Recording Configuration': '00000209-0000-1000-8000-0026BB765291',
   'Setup Endpoints': '00000118-0000-1000-8000-0026BB765291',
@@ -281,6 +291,7 @@ const EXISTING_CHARACTERISTIC_UUIDS: Record<string, string> = {
   'Supported RTP Configuration': '00000116-0000-1000-8000-0026BB765291',
   'Supported Video Recording Configuration': '00000206-0000-1000-8000-0026BB765291',
   'Third Party Camera Active': '0000021C-0000-1000-8000-0026BB765291',
+  'Third Party Camera In Use': '00000277-0000-1000-8000-0026BB765291',
   'Version': '00000037-0000-1000-8000-0026BB765291',
 }
 
@@ -303,7 +314,13 @@ const CAMERA_SERVICES: ServiceRow[] = [
     type: Service.CameraGlobalOperatingMode,
     UUID: '00008032-0000-1000-8000-0026BB765291',
     required: ['HomeKit Camera Active', 'Streaming Enabled', 'Camera Operating Mode Indicator'],
-    optional: ['Manually Disabled', 'Night Vision', 'Third Party Camera Active'],
+    optional: [
+      'Manually Disabled',
+      'Night Vision',
+      'Operating State Response',
+      'Third Party Camera Active',
+      'Third Party Camera In Use',
+    ],
   },
   {
     name: 'Motion Sensor',
@@ -324,7 +341,12 @@ const CAMERA_SERVICES: ServiceRow[] = [
     name: 'Camera Motion Zones',
     type: Service.CameraMotionZones,
     UUID: '00008021-0000-1000-8000-0026BB765291',
-    required: ['Version', 'Active', 'Camera Zones'],
+    required: [
+      'Version',
+      'Active',
+      'Camera Zones',
+      'Sensor UUID',
+    ],
     optional: [],
   },
   {
@@ -440,6 +462,7 @@ describe('definitionsConformance', () => {
       expect(characteristic.props.sensitive).toBe(row.sensitive)
       expect(characteristic.props.minValue).toBe(row.minValue)
       expect(characteristic.props.maxValue).toBe(row.maxValue)
+      expect(characteristic.props.minStep).toBe(row.minStep)
     })
   })
 
@@ -452,14 +475,17 @@ describe('definitionsConformance', () => {
         .sort()
     }
 
-    it('marks exactly the write response characteristics answered for the writer alone, Setup Endpoints, Camera Key and Camera Client Certificate transient', () => {
+    it('marks exactly the write response characteristics answered for the writer alone, Setup Endpoints, Buffer Activity Command, Camera Key, Camera Client '
+      + 'Certificate and Camera Recording Publishing Point transient', () => {
       expect(named(props => props.transient)).toEqual([
         'AccessCodeControlPoint',
+        'BufferActivityCommand',
         'BufferEventCommand',
         'BufferUploadCommand',
         'CameraClientCSR',
         'CameraClientCertificate',
         'CameraKey',
+        'CameraRecordingPublishingPoint',
         'CryptoHash',
         'NFCAccessControlPoint',
         'NetworkAccessViolationControl',
@@ -482,6 +508,7 @@ describe('definitionsConformance', () => {
         'AccessCodeControlPoint',
         'CameraClientCertificate',
         'CameraKey',
+        'CameraRecordingPublishingPoint',
         'NFCAccessControlPoint',
         'NetworkClientProfileControl',
         'SetupEndpoints',

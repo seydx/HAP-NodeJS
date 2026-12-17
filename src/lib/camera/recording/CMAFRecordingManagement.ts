@@ -2646,12 +2646,9 @@ export class CMAFRecordingManagement {
     const certificate = this.services.certificate.getCharacteristic(Characteristic.CameraClientCertificate)
     const cameraKey = this.services.key.getCharacteristic(Characteristic.CameraKey)
 
-    // The publishing point carries a hub's token in its URL, which is why it is kept out of the characteristic's value and the accessory cache, and with the Camera
-    // Key and the client certificate it is written, and read, by an admin alone.
+    // The publishing point, the Camera Key and the client certificate are written, and the publishing point and the certificate read, by an admin alone.
     point.setProps({
       adminOnlyAccess: [Access.READ, Access.WRITE],
-      sensitive: true,
-      transient: true,
     })
     certificate.setProps({
       adminOnlyAccess: [Access.READ, Access.WRITE],
@@ -2659,7 +2656,6 @@ export class CMAFRecordingManagement {
     cameraKey.setProps({
       adminOnlyAccess: [Access.WRITE],
     })
-    this.services.buffer.getCharacteristic(Characteristic.BufferActivityCommand).setProps({ transient: true })
 
     point.onGet(() => this.entry.publishingPoint === undefined
       ? ''

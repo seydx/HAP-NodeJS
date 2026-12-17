@@ -443,6 +443,137 @@ export const CharacteristicOverriding: Map<string, (generated: GeneratedCharacte
       generated.sensitive = true
     },
   ],
+  [
+    'camera-capabilities',
+    (generated) => {
+      // Apple names the characteristic as it names the Camera Capabilities service that carries it, and a class name is unique across the characteristic and
+      // service namespaces, which is why the characteristic's class is CameraCapabilitiesData while its display name stays Apple's.
+      generated.className = 'CameraCapabilitiesData'
+    },
+  ],
+  [
+    'motion-enabled',
+    (generated) => {
+      // Apple's record marks the type admin-only: a controller without admin permission may not switch a sensor's motion detection.
+      generated.adminOnlyAccess = [Access.WRITE]
+    },
+  ],
+  [
+    'streaming-enabled',
+    (generated) => {
+      // Apple's record marks the type admin-only: a controller without admin permission may not switch a camera's or a stream's streaming.
+      generated.adminOnlyAccess = [Access.WRITE]
+    },
+  ],
+  [
+    'camera-key',
+    (generated) => {
+      // A write carries the key a hub encrypts each clip with, which is why it never stays behind as the value, in the accessory cache or in a log.
+      generated.transient = true
+      generated.sensitive = true
+    },
+  ],
+  [
+    'camera-buffer-command',
+    (generated) => {
+      // Each answer belongs to the upload command its own write carried, which is why no request or answer may stay behind for every controller to read and for
+      // the accessory cache to save.
+      generated.transient = true
+    },
+  ],
+  [
+    'camera-activity-command',
+    (generated) => {
+      // Buffer Activity Command has no read and each write is a hub's verdict on one fragment, which is why no write may stay behind as the value or in the
+      // accessory cache.
+      generated.transient = true
+    },
+  ],
+  [
+    'camera-buffer-event-command',
+    (generated) => {
+      // Each answer carries the events its own write fetched from the camera's event queue, which is why no request or answer may stay behind for every
+      // controller to read and for the accessory cache to save.
+      generated.transient = true
+    },
+  ],
+  [
+    'camera-recording-publishing-point',
+    (generated) => {
+      // The compatibility guide's section 4.13 gives the publishing point a paired read beside the write Apple's record gives it. Its value carries a hub's token in
+      // its URL, which is why it never stays behind as the value, in the accessory cache or in a log.
+      generated.properties |= PropertyId.READ
+      generated.transient = true
+      generated.sensitive = true
+    },
+  ],
+  [
+    'rtp-streaming-control',
+    (generated) => {
+      // Each answer belongs to the session its own write commanded, which is why no request or answer may stay behind for every controller to read and for the
+      // accessory cache to save.
+      generated.transient = true
+    },
+  ],
+  [
+    'webrtc-solicit-offer',
+    (generated) => {
+      // The answer carries a session's offer and the SFrame key of its media, which is why it reaches the writer alone and never stays behind as the value, in
+      // the accessory cache or in a log.
+      generated.transient = true
+      generated.sensitive = true
+    },
+  ],
+  [
+    'webrtc-provide-answer',
+    (generated) => {
+      // Each write carries a viewer's answer to its own session's offer, which is why no request or answer may stay behind for every controller to read and for
+      // the accessory cache to save.
+      generated.transient = true
+    },
+  ],
+  [
+    'webrtc-streaming-control',
+    (generated) => {
+      // Each answer belongs to the session its own write commanded, which is why no request or answer may stay behind for every controller to read and for the
+      // accessory cache to save.
+      generated.transient = true
+    },
+  ],
+  [
+    'webrtc-reoffer',
+    (generated) => {
+      // A write and its answer carry a session's new offer and answer with the SFrame key of its media, which is why they reach the writer alone and never stay
+      // behind as the value, in the accessory cache or in a log.
+      generated.transient = true
+      generated.sensitive = true
+    },
+  ],
+  [
+    'webrtc-update-session',
+    (generated) => {
+      // A write carries a session's SFrame receive keys, which is why it never stays behind as the value, in the accessory cache or in a log.
+      generated.transient = true
+      generated.sensitive = true
+    },
+  ],
+  [
+    'camera-client-csr',
+    (generated) => {
+      // Each answer is the signing request for the nonce its own write carried, which is why no request or answer may stay behind for every controller to read
+      // and for the accessory cache to save.
+      generated.transient = true
+    },
+  ],
+  [
+    'camera-client-certificate',
+    (generated) => {
+      // A write carries the certificate a hub issued the camera with its authority's, and a read answers the credential in force from the recording's record,
+      // which is why neither stays behind as the value, in the accessory cache or in a log.
+      generated.transient = true
+      generated.sensitive = true
+    },
+  ],
 ])
 
 export const CharacteristicManualAdditions: Map<string, GeneratedCharacteristic> = new Map([
@@ -586,329 +717,12 @@ export const CharacteristicManualAdditions: Map<string, GeneratedCharacteristic>
       properties: 3, // read, notify
     },
   ],
-  [
-    'sensor-uuid',
-    {
-      id: 'sensor-uuid',
-      UUID: '0000805B-0000-1000-8000-0026BB765291',
-      name: 'Sensor UUID',
-      className: 'SensorUUID',
-      format: 'data',
-      properties: 2, // paired read
-    },
-  ],
-  [
-    'motion-enabled',
-    {
-      id: 'motion-enabled',
-      UUID: '00008087-0000-1000-8000-0026BB765291',
-      name: 'Motion Enabled',
-      className: 'MotionEnabled',
-      format: 'bool',
-      properties: 39, // notify, paired read, paired write, timed write
-      adminOnlyAccess: [Access.WRITE],
-    },
-  ],
-  [
-    'supported-video-stream-tiers',
-    {
-      id: 'supported-video-stream-tiers',
-      UUID: '00008043-0000-1000-8000-0026BB765291',
-      name: 'Supported Video Stream Tiers',
-      className: 'SupportedVideoStreamTiers',
-      format: 'tlv8',
-      properties: 3, // notify, paired read
-    },
-  ],
-  [
-    'supported-audio-stream-tiers',
-    {
-      id: 'supported-audio-stream-tiers',
-      UUID: '00008044-0000-1000-8000-0026BB765291',
-      name: 'Supported Audio Stream Tiers',
-      className: 'SupportedAudioStreamTiers',
-      format: 'tlv8',
-      properties: 3, // notify, paired read
-    },
-  ],
-  // The Camera Capabilities service (0x8010) owns the class name CameraCapabilities, which is why this characteristic is CameraCapabilitiesData. Once the plist defines
-  // camera-capabilities, CharacteristicManualOverlaps must map that id to itself, and this entry then replaces the plist definition under its own class name.
-  [
-    'camera-capabilities',
-    {
-      id: 'camera-capabilities',
-      UUID: '00008011-0000-1000-8000-0026BB765291',
-      name: 'Camera Capabilities',
-      className: 'CameraCapabilitiesData',
-      format: 'tlv8',
-      properties: 2, // paired read
-    },
-  ],
-  [
-    'contributing-sensors',
-    {
-      id: 'contributing-sensors',
-      UUID: '00008086-0000-1000-8000-0026BB765291',
-      name: 'Contributing Sensors',
-      className: 'ContributingSensors',
-      format: 'tlv8',
-      properties: 3, // notify, paired read
-    },
-  ],
-  [
-    'camera-key',
-    {
-      id: 'camera-key',
-      UUID: '00008051-0000-1000-8000-0026BB765291',
-      name: 'Camera Key',
-      className: 'CameraKey',
-      format: 'tlv8',
-      properties: 36, // paired write, timed write
-      transient: true,
-      sensitive: true,
-    },
-  ],
-  [
-    'camera-key-id',
-    {
-      id: 'camera-key-id',
-      UUID: '00008052-0000-1000-8000-0026BB765291',
-      name: 'Camera Key ID',
-      className: 'CameraKeyID',
-      format: 'tlv8',
-      properties: 3, // notify, paired read
-    },
-  ],
-  [
-    'camera-buffer-command',
-    {
-      id: 'camera-buffer-command',
-      UUID: '00008013-0000-1000-8000-0026BB765291',
-      name: 'Buffer Upload Command',
-      className: 'BufferUploadCommand',
-      format: 'tlv8',
-      properties: 134, // paired read, paired write, write response
-      transient: true,
-    },
-  ],
-  [
-    'camera-activity-command',
-    {
-      id: 'camera-activity-command',
-      UUID: '00008017-0000-1000-8000-0026BB765291',
-      name: 'Buffer Activity Command',
-      className: 'BufferActivityCommand',
-      format: 'tlv8',
-      properties: 4, // paired write
-    },
-  ],
-  [
-    'camera-buffer-event-command',
-    {
-      id: 'camera-buffer-event-command',
-      UUID: '00008014-0000-1000-8000-0026BB765291',
-      name: 'Buffer Event Command',
-      className: 'BufferEventCommand',
-      format: 'tlv8',
-      properties: 134, // paired read, paired write, write response
-      transient: true,
-    },
-  ],
-  [
-    'camera-buffer-event-sequence-number',
-    {
-      id: 'camera-buffer-event-sequence-number',
-      UUID: '00008015-0000-1000-8000-0026BB765291',
-      name: 'Buffer Event Sequence Number',
-      className: 'BufferEventSequenceNumber',
-      format: 'uint32',
-      properties: 3, // notify, paired read
-    },
-  ],
-  [
-    'camera-recording-publishing-point',
-    {
-      id: 'camera-recording-publishing-point',
-      UUID: '00008016-0000-1000-8000-0026BB765291',
-      name: 'Camera Recording Publishing Point',
-      className: 'CameraRecordingPublishingPoint',
-      format: 'tlv8',
-      properties: 6, // paired read, paired write
-    },
-  ],
-  [
-    'camera-zones',
-    {
-      id: 'camera-zones',
-      UUID: '00008022-0000-1000-8000-0026BB765291',
-      name: 'Camera Zones',
-      className: 'CameraZones',
-      format: 'tlv8',
-      properties: 6, // paired read, paired write
-    },
-  ],
-  [
-    'streaming-enabled',
-    {
-      id: 'streaming-enabled',
-      UUID: '00008041-0000-1000-8000-0026BB765291',
-      name: 'Streaming Enabled',
-      className: 'StreamingEnabled',
-      format: 'bool',
-      properties: 39, // notify, paired read, paired write, timed write
-      adminOnlyAccess: [Access.WRITE],
-    },
-  ],
-  [
-    'rtp-streaming-control',
-    {
-      id: 'rtp-streaming-control',
-      UUID: '00008045-0000-1000-8000-0026BB765291',
-      name: 'RTP Streaming Control',
-      className: 'RTPStreamingControl',
-      format: 'tlv8',
-      properties: 134, // paired read, paired write, write response
-      transient: true,
-    },
-  ],
-  [
-    'webrtc-solicit-offer',
-    {
-      id: 'webrtc-solicit-offer',
-      UUID: '00008053-0000-1000-8000-0026BB765291',
-      name: 'WebRTC Solicit Offer',
-      className: 'WebRTCSolicitOffer',
-      format: 'tlv8',
-      properties: 134, // paired read, paired write, write response
-      transient: true,
-      sensitive: true,
-    },
-  ],
-  [
-    'webrtc-provide-answer',
-    {
-      id: 'webrtc-provide-answer',
-      UUID: '00008054-0000-1000-8000-0026BB765291',
-      name: 'WebRTC Provide Answer',
-      className: 'WebRTCProvideAnswer',
-      format: 'tlv8',
-      properties: 134, // paired read, paired write, write response
-      transient: true,
-    },
-  ],
-  [
-    'webrtc-streaming-control',
-    {
-      id: 'webrtc-streaming-control',
-      UUID: '00008056-0000-1000-8000-0026BB765291',
-      name: 'WebRTC Streaming Control',
-      className: 'WebRTCStreamingControl',
-      format: 'tlv8',
-      properties: 134, // paired read, paired write, write response
-      transient: true,
-    },
-  ],
-  [
-    'webrtc-number-of-active-sessions',
-    {
-      id: 'webrtc-number-of-active-sessions',
-      UUID: '00008057-0000-1000-8000-0026BB765291',
-      name: 'WebRTC Number Of Active Sessions',
-      className: 'WebRTCNumberOfActiveSessions',
-      format: 'uint8',
-      properties: 3, // notify, paired read
-      minValue: 0,
-      maxValue: 255,
-    },
-  ],
-  [
-    'webrtc-reoffer',
-    {
-      id: 'webrtc-reoffer',
-      UUID: '00008058-0000-1000-8000-0026BB765291',
-      name: 'WebRTC Reoffer',
-      className: 'WebRTCReoffer',
-      format: 'tlv8',
-      properties: 134, // paired read, paired write, write response
-      transient: true,
-      sensitive: true,
-    },
-  ],
-  [
-    'webrtc-update-session',
-    {
-      id: 'webrtc-update-session',
-      UUID: '0000805C-0000-1000-8000-0026BB765291',
-      name: 'WebRTC Update Session',
-      className: 'WebRTCUpdateSession',
-      format: 'tlv8',
-      properties: 134, // paired read, paired write, write response
-      transient: true,
-      sensitive: true,
-    },
-  ],
-  [
-    'webrtc-supported-video-stream-tiers',
-    {
-      id: 'webrtc-supported-video-stream-tiers',
-      UUID: '00008059-0000-1000-8000-0026BB765291',
-      name: 'WebRTC Supported Video Stream Tiers',
-      className: 'WebRTCSupportedVideoStreamTiers',
-      format: 'tlv8',
-      properties: 3, // notify, paired read
-    },
-  ],
-  [
-    'webrtc-supported-audio-stream-tiers',
-    {
-      id: 'webrtc-supported-audio-stream-tiers',
-      UUID: '0000805A-0000-1000-8000-0026BB765291',
-      name: 'WebRTC Supported Audio Stream Tiers',
-      className: 'WebRTCSupportedAudioStreamTiers',
-      format: 'tlv8',
-      properties: 3, // notify, paired read
-    },
-  ],
-  [
-    'camera-client-csr',
-    {
-      id: 'camera-client-csr',
-      UUID: '00008081-0000-1000-8000-0026BB765291',
-      name: 'Camera Client CSR',
-      className: 'CameraClientCSR',
-      format: 'tlv8',
-      properties: 134, // paired read, paired write, write response
-      transient: true,
-    },
-  ],
-  [
-    'camera-client-certificate',
-    {
-      id: 'camera-client-certificate',
-      UUID: '00008082-0000-1000-8000-0026BB765291',
-      name: 'Camera Client Certificate',
-      className: 'CameraClientCertificate',
-      format: 'tlv8',
-      properties: 38, // paired read, paired write, timed write
-      transient: true,
-      sensitive: true,
-    },
-  ],
-  [
-    'camera-client-certificate-status',
-    {
-      id: 'camera-client-certificate-status',
-      UUID: '00008083-0000-1000-8000-0026BB765291',
-      name: 'Camera Client Certificate Status',
-      className: 'CameraClientCertificateStatus',
-      format: 'tlv8',
-      properties: 3, // notify, paired read
-    },
-  ],
 ])
 
 export const ServiceNameOverrides: Map<string, string> = new Map([
   ['accessory-information', 'Accessory Information'],
+  // The compatibility guide's section 3.6 hyphenates the name Apple's record writes as Camera Multi Tier RTP Stream Management. The class name is the same.
+  ['camera-multi-tier-rtp-stream-management', 'Camera Multi-Tier RTP Stream Management'],
   ['camera-rtp-stream-management', 'Camera RTP Stream Management'],
   ['fanv2', 'Fanv2'],
   ['service-label', 'Service Label'],
@@ -932,6 +746,21 @@ export const ServiceCharacteristicConfigurationOverrides: Map<string, Characteri
     {
       addedRequired: ['firmware.revision'],
       removedOptional: ['firmware.revision'],
+    },
+  ],
+  // The compatibility guide's section 3.1 allows Manually Disabled on the service, which Apple's record leaves out.
+  [
+    'camera-capabilities',
+    {
+      addedOptional: ['manually-disabled'],
+    },
+  ],
+  // The compatibility guide's section 3.6 requires these of the service, which Apple's record leaves out: Status Active tells a hub whether the stream may start,
+  // and Supported RTP Configuration and Setup Endpoints carry the stream's SRTP setup.
+  [
+    'camera-multi-tier-rtp-stream-management',
+    {
+      addedRequired: ['status-active', 'supported-rtp-configuration', 'setup-stream-endpoint'],
     },
   ],
   [
@@ -1009,177 +838,17 @@ export const ServiceManualAdditions: Map<string, GeneratedService> = new Map([
       ],
     },
   ],
-  [
-    'camera-capabilities',
-    {
-      id: 'camera-capabilities',
-      UUID: '00008010-0000-1000-8000-0026BB765291',
-      name: 'Camera Capabilities',
-      className: 'CameraCapabilities',
-      requiredCharacteristics: ['version', 'camera-capabilities'],
-      optionalCharacteristics: ['manually-disabled'],
-    },
-  ],
-  [
-    'camera-global-operating-mode',
-    {
-      id: 'camera-global-operating-mode',
-      UUID: '00008032-0000-1000-8000-0026BB765291',
-      name: 'Camera Global Operating Mode',
-      className: 'CameraGlobalOperatingMode',
-      requiredCharacteristics: [
-        'homekit-camera-active',
-        'streaming-enabled',
-        'camera-operating-mode-indicator',
-      ],
-      optionalCharacteristics: [
-        'manually-disabled',
-        'night-vision',
-        'third-party-camera-active',
-      ],
-    },
-  ],
-  [
-    'camera-motion-zones',
-    {
-      id: 'camera-motion-zones',
-      UUID: '00008021-0000-1000-8000-0026BB765291',
-      name: 'Camera Motion Zones',
-      className: 'CameraMotionZones',
-      requiredCharacteristics: [
-        'version',
-        'active',
-        'camera-zones',
-      ],
-    },
-  ],
-  [
-    'camera-buffer-management',
-    {
-      id: 'camera-buffer-management',
-      UUID: '00008000-0000-1000-8000-0026BB765291',
-      name: 'Camera Buffer Management',
-      className: 'CameraBufferManagement',
-      requiredCharacteristics: [
-        'camera-buffer-command',
-        'camera-activity-command',
-        'camera-buffer-event-command',
-        'camera-buffer-event-sequence-number',
-        'camera-recording-publishing-point',
-      ],
-    },
-  ],
-  [
-    'camera-multi-tier-rtp-stream-management',
-    {
-      id: 'camera-multi-tier-rtp-stream-management',
-      UUID: '00008031-0000-1000-8000-0026BB765291',
-      name: 'Camera Multi-Tier RTP Stream Management',
-      className: 'CameraMultiTierRTPStreamManagement',
-      requiredCharacteristics: [
-        'streaming-enabled',
-        'status-active',
-        'supported-video-stream-tiers',
-        'supported-audio-stream-tiers',
-        'supported-rtp-configuration',
-        'setup-stream-endpoint',
-        'rtp-streaming-control',
-        'sensor-uuid',
-      ],
-    },
-  ],
-  [
-    'camera-webrtc-stream-management',
-    {
-      id: 'camera-webrtc-stream-management',
-      UUID: '00008033-0000-1000-8000-0026BB765291',
-      name: 'Camera WebRTC Stream Management',
-      className: 'CameraWebRTCStreamManagement',
-      requiredCharacteristics: [
-        'webrtc-solicit-offer',
-        'webrtc-provide-answer',
-        'webrtc-streaming-control',
-        'webrtc-number-of-active-sessions',
-        'webrtc-reoffer',
-        'webrtc-update-session',
-        'webrtc-supported-video-stream-tiers',
-        'webrtc-supported-audio-stream-tiers',
-        'streaming-enabled',
-        'sensor-uuid',
-      ],
-    },
-  ],
-  [
-    'camera-key-management',
-    {
-      id: 'camera-key-management',
-      UUID: '00008050-0000-1000-8000-0026BB765291',
-      name: 'Camera Key Management',
-      className: 'CameraKeyManagement',
-      requiredCharacteristics: ['camera-key', 'camera-key-id'],
-    },
-  ],
-  [
-    'camera-client-certificate-management',
-    {
-      id: 'camera-client-certificate-management',
-      UUID: '00008080-0000-1000-8000-0026BB765291',
-      name: 'Camera Client Certificate Management',
-      className: 'CameraClientCertificateManagement',
-      requiredCharacteristics: [
-        'camera-client-csr',
-        'camera-client-certificate',
-        'camera-client-certificate-status',
-      ],
-    },
-  ],
 ])
 
 /**
  * Manual additions that deliberately overlap a plist definition, each mapped to the id of the plist definition it overlaps. Regeneration fails on every
  * other overlap: a manual id the plist also defines, a manual UUID the plist gives another id, and a UUID repeated within one namespace.
  */
-export const CharacteristicManualOverlaps: Map<string, string> = new Map([
-  ['sensor-uuid', 'sensor-uuid'],
-  ['motion-enabled', 'motion-enabled'],
-  ['supported-video-stream-tiers', 'supported-video-stream-tiers'],
-  ['supported-audio-stream-tiers', 'supported-audio-stream-tiers'],
-  ['camera-capabilities', 'camera-capabilities'],
-  ['contributing-sensors', 'contributing-sensors'],
-  ['camera-key', 'camera-key'],
-  ['camera-key-id', 'camera-key-id'],
-  ['camera-buffer-command', 'camera-buffer-command'],
-  ['camera-activity-command', 'camera-activity-command'],
-  ['camera-buffer-event-command', 'camera-buffer-event-command'],
-  ['camera-buffer-event-sequence-number', 'camera-buffer-event-sequence-number'],
-  ['camera-recording-publishing-point', 'camera-recording-publishing-point'],
-  ['camera-zones', 'camera-zones'],
-  ['streaming-enabled', 'streaming-enabled'],
-  ['rtp-streaming-control', 'rtp-streaming-control'],
-  ['webrtc-solicit-offer', 'webrtc-solicit-offer'],
-  ['webrtc-provide-answer', 'webrtc-provide-answer'],
-  ['webrtc-streaming-control', 'webrtc-streaming-control'],
-  ['webrtc-number-of-active-sessions', 'webrtc-number-of-active-sessions'],
-  ['webrtc-reoffer', 'webrtc-reoffer'],
-  ['webrtc-update-session', 'webrtc-update-session'],
-  ['webrtc-supported-video-stream-tiers', 'webrtc-supported-video-stream-tiers'],
-  ['webrtc-supported-audio-stream-tiers', 'webrtc-supported-audio-stream-tiers'],
-  ['camera-client-csr', 'camera-client-csr'],
-  ['camera-client-certificate', 'camera-client-certificate'],
-  ['camera-client-certificate-status', 'camera-client-certificate-status'],
-])
+export const CharacteristicManualOverlaps: Map<string, string> = new Map([])
 
 export const ServiceManualOverlaps: Map<string, string> = new Map([
   // The original Speaker service shares its UUID with the plist speaker service, which generates as TelevisionSpeaker.
   ['og-speaker', 'speaker'],
-  ['camera-capabilities', 'camera-capabilities'],
-  ['camera-global-operating-mode', 'camera-global-operating-mode'],
-  ['camera-motion-zones', 'camera-motion-zones'],
-  ['camera-buffer-management', 'camera-buffer-management'],
-  ['camera-multi-tier-rtp-stream-management', 'camera-multi-tier-rtp-stream-management'],
-  ['camera-webrtc-stream-management', 'camera-webrtc-stream-management'],
-  ['camera-key-management', 'camera-key-management'],
-  ['camera-client-certificate-management', 'camera-client-certificate-management'],
 ])
 
 export const CharacteristicSinceInformation: Map<string, string> = new Map([

@@ -737,12 +737,7 @@ export class RTPStreamManagement {
     const selected = this.service.getCharacteristic(Characteristic.SelectedRTPStreamConfiguration)
 
     this.listeners.use(onCharacteristic(selected, CharacteristicEventTypes.GET, (callback) => {
-      if (this.streamingIsDisabled()) {
-        callback(null, tlv.encode(
-          SelectedRTPStreamConfigurationTypes.SESSION_CONTROL, tlv.encode(
-            SessionControlTypes.COMMAND, SessionControlCommand.SUSPEND_SESSION,
-          ),
-        ).toString('base64'))
+      if (this.streamingIsDisabled(callback)) {
         return
       }
 
@@ -755,6 +750,10 @@ export class RTPStreamManagement {
     const setupEndpoints = this.service.getCharacteristic(Characteristic.SetupEndpoints)
 
     this.listeners.use(onCharacteristic(setupEndpoints, CharacteristicEventTypes.GET, (callback) => {
+      if (this.streamingIsDisabled(callback)) {
+        return
+      }
+
       callback(null, SETUP_ENDPOINTS_ERROR)
     }))
     this.listeners.use(onCharacteristic(setupEndpoints, CharacteristicEventTypes.SET, (value, callback, _context, connection) => {
@@ -796,7 +795,9 @@ export class RTPStreamManagement {
     }
   }
 
-  private streamingIsDisabled(callback?: CharacteristicSetCallback): boolean {
+  // Whether the stream is switched off, by its own Active or with the whole camera. The callback, where one is given, is a read's or a write's of Setup
+  // Endpoints or Selected RTP Stream Configuration, and R15 has the accessory refuse each with -70412 in either case.
+  private streamingIsDisabled(callback?: (error: HapStatusError) => void): boolean {
     const disabled = this.streamingDisabled
       ? this.streamingDisabled()
       : !this.service.getCharacteristic(Characteristic.Active).value
@@ -1463,9 +1464,9 @@ export class RTPStreamManagement {
     }
     this.ipVersion = addressVersion // we need to save this in order to calculate some default mtu values later
 
-    // A prepare that settles while streaming is disabled holds no answer: its writer's read answers the Error TLV as every read while disabled does, and no
-    // answer carrying the accessory's keys outlives the release the disable ran. The force-stop it queues ends the session, whose slot would otherwise stay in
-    // use until its connection closes, and runs a microtask later so the delegate's prepare callback returns before its STOP arrives.
+    // A prepare that settles while streaming is disabled holds no answer: its writer's read is refused as every read while disabled is, and no answer
+    // carrying the accessory's keys outlives the release the disable ran. The force-stop it queues ends the session, whose slot would otherwise stay in use
+    // until its connection closes, and runs a microtask later so the delegate's prepare callback returns before its STOP arrives.
     if (this.streamingIsDisabled()) {
       callback()
       queueMicrotask(() => this.forceStop())

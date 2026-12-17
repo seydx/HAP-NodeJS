@@ -35,7 +35,6 @@ import { CameraController, DoorbellController } from './index.js'
 
 import '../definitions/index.js'
 
-const SUSPEND_SESSION = 'AQMCAQI='
 const SETUP_ENDPOINTS_ERROR = 'AgEC'
 const SELECTED_CONFIGURATION = 'AR0BBKAPAAACCAEAAAAAAAAAAwsBAQACBgEEoA8AAAIkAQEAAhIBAQECAQIDBNAHAAAEBKAPAAADCwECsAQCAkAGAwEYAxQBAQACDwEBAQIBAAMBAwQEQAAAAA=='
 
@@ -425,7 +424,7 @@ describe('camera controller characterization', () => {
   })
 
   describe('operating-mode gates', () => {
-    it('suspends and refuses a stream while its active flag is off', async () => {
+    it('refuses a stream\'s reads and writes while its active flag is off', async () => {
       const camera = configured()
       const stream = camera.streamManagements[0]
       const connection = buildMockConnection()
@@ -434,9 +433,15 @@ describe('camera controller characterization', () => {
       await stream.service.getCharacteristic(Characteristic.SetupEndpoints).handleSetRequest(buildSetupEndpointsTlv(), connection)
       stream.service.updateCharacteristic(Characteristic.Active, false)
 
-      await expect(stream.service.getCharacteristic(Characteristic.SelectedRTPStreamConfiguration).handleGetRequest()).resolves.toBe(SUSPEND_SESSION)
-      await expect(stream.service.getCharacteristic(Characteristic.SetupEndpoints).handleGetRequest(connection)).resolves.toBe(SETUP_ENDPOINTS_ERROR)
-      await expect(stream.service.getCharacteristic(Characteristic.SetupEndpoints).handleGetRequest()).resolves.toBe(SETUP_ENDPOINTS_ERROR)
+      await expect(stream.service.getCharacteristic(Characteristic.SelectedRTPStreamConfiguration).handleGetRequest())
+        .rejects
+        .toBe(HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE)
+      await expect(stream.service.getCharacteristic(Characteristic.SetupEndpoints).handleGetRequest(connection))
+        .rejects
+        .toBe(HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE)
+      await expect(stream.service.getCharacteristic(Characteristic.SetupEndpoints).handleGetRequest())
+        .rejects
+        .toBe(HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE)
       await expect(stream.service.getCharacteristic(Characteristic.SelectedRTPStreamConfiguration).handleSetRequest('AAAA'))
         .rejects
         .toBe(HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE)
@@ -445,21 +450,28 @@ describe('camera controller characterization', () => {
         .toBe(HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE)
     })
 
-    it('suspends every stream while the camera is off', async () => {
+    it('refuses every stream\'s reads and writes while the camera is off, and answers its reads once the camera is back on', async () => {
       const camera = configured()
-      camera.recordingManagement!.operatingModeService.updateCharacteristic(Characteristic.HomeKitCameraActive, false)
+      const operatingMode = camera.recordingManagement!.operatingModeService
 
       for (const stream of camera.streamManagements) {
+        const selected = stream.service.getCharacteristic(Characteristic.SelectedRTPStreamConfiguration)
+        const setupEndpoints = stream.service.getCharacteristic(Characteristic.SetupEndpoints)
         stream.selectedConfiguration = 'selected'
+        operatingMode.updateCharacteristic(Characteristic.HomeKitCameraActive, false)
 
-        await expect(stream.service.getCharacteristic(Characteristic.SelectedRTPStreamConfiguration).handleGetRequest()).resolves.toBe(SUSPEND_SESSION)
-        await expect(stream.service.getCharacteristic(Characteristic.SetupEndpoints).handleSetRequest('AAAA', {} as HAPConnection))
-          .rejects
-          .toBe(HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE)
+        await expect(selected.handleGetRequest()).rejects.toBe(HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE)
+        await expect(setupEndpoints.handleGetRequest()).rejects.toBe(HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE)
+        await expect(setupEndpoints.handleSetRequest('AAAA', {} as HAPConnection)).rejects.toBe(HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE)
+
+        operatingMode.updateCharacteristic(Characteristic.HomeKitCameraActive, true)
+
+        await expect(selected.handleGetRequest()).resolves.toBe('selected')
+        await expect(setupEndpoints.handleGetRequest()).resolves.toBe(SETUP_ENDPOINTS_ERROR)
       }
     })
 
-    it('releases a stream\'s held answer when the camera turns off: its writer reads an error then and once the camera is back on', async () => {
+    it('releases a stream\'s held answer when the camera turns off: its writer is refused then and reads an error once the camera is back on', async () => {
       const camera = configured()
       const setupEndpoints = camera.streamManagements[0].service.getCharacteristic(Characteristic.SetupEndpoints)
       const operatingMode = camera.recordingManagement!.operatingModeService
@@ -471,7 +483,7 @@ describe('camera controller characterization', () => {
 
       operatingMode.updateCharacteristic(Characteristic.HomeKitCameraActive, false)
 
-      await expect(setupEndpoints.handleGetRequest(connection)).resolves.toBe(SETUP_ENDPOINTS_ERROR)
+      await expect(setupEndpoints.handleGetRequest(connection)).rejects.toBe(HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE)
 
       operatingMode.updateCharacteristic(Characteristic.HomeKitCameraActive, true)
 

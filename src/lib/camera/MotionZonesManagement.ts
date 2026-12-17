@@ -7,7 +7,7 @@ import type { CameraReporter } from './diagnostics/CameraReporter.js'
 import type { CameraChangeReason } from './OperatingModePolicy.js'
 import type { CameraVideoSensor } from './StreamingOptions.js'
 
-import { Characteristic } from '../Characteristic.js'
+import { Access, Characteristic } from '../Characteristic.js'
 import { HAPStatus } from '../HAPServer.js'
 import { Service } from '../Service.js'
 import { CommandQueue } from '../util/commandQueue.js'
@@ -325,6 +325,11 @@ export class MotionZonesManagement {
     const active = this.service.getCharacteristic(Characteristic.Active)
     const zones = this.service.getCharacteristic(Characteristic.CameraZones)
 
+    // Camera Zones is admin-only by its definition, and the service's generic Active is marked here: a user who may not draw a zone may not switch the zones
+    // off.
+    active.setProps({
+      adminOnlyAccess: [Access.WRITE],
+    })
     active.onGet(() => this.activeValue())
     zones.onGet(() => this.state.zones)
 

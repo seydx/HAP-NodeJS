@@ -3578,10 +3578,11 @@ export class Characteristic extends EventEmitter {
   }
 
   /**
-   * Returns a JSON representation of this characteristic suitable for delivering to HAP clients.
+   * Returns a JSON representation of this characteristic suitable for delivering to HAP clients. A characteristic the connection may not read, as the
+   * accessory decides, answers its default value without its read handler being called.
    * @private
    */
-  async toHAP(connection: HAPConnection, contactGetHandlers = true): Promise<CharacteristicJsonObject> {
+  async toHAP(connection: HAPConnection, contactGetHandlers = true, readable = true): Promise<CharacteristicJsonObject> {
     const object = this.internalHAPRepresentation()
 
     if (!this.props.perms.includes(Perms.PAIRED_READ)) {
@@ -3589,6 +3590,8 @@ export class Characteristic extends EventEmitter {
     } else if (this.UUID === Characteristic.ProgrammableSwitchEvent.UUID) {
       // special workaround for event only programmable switch event, which must always return null
       object.value = null
+    } else if (!readable) {
+      object.value = formatOutgoingCharacteristicValue(this.getDefaultValue(), this.props)
     } else { // query the current value
       const value = contactGetHandlers
         ? await this.handleGetRequest(connection).catch(() => {

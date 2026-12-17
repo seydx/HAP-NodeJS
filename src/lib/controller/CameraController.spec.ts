@@ -44,6 +44,7 @@ import {
   mockStreamingOptions,
   motionZonesFunction,
   NUMBERED_ACCESSORY_UUID,
+  NUMBERED_USERNAME,
   numberedAccessory,
   numbersOf,
   recordedAlone,
@@ -78,7 +79,7 @@ import { TierTable } from '../camera/TierTable.js'
 import { Access, Characteristic, CharacteristicEventTypes } from '../Characteristic.js'
 import { HDSProtocolSpecificErrorReason, HDSStatus, Protocols, Topics } from '../datastream/index.js'
 import { HAPStatus } from '../HAPServer.js'
-import { AccessoryInfo } from '../model/AccessoryInfo.js'
+import { AccessoryInfo, PermissionTypes } from '../model/AccessoryInfo.js'
 import { ControllerStorage } from '../model/ControllerStorage.js'
 import { HAPStorage } from '../model/HAPStorage.js'
 import { RecordingProvisioning } from '../model/RecordingProvisioning.js'
@@ -1010,6 +1011,129 @@ describe('CameraController', () => {
         raised,
       ])
     }, 20000)
+  })
+
+  describe('the admin-only mark', () => {
+    const ADMIN = 'AA:BB:CC:DD:EE:02'
+    const USER = 'AA:BB:CC:DD:EE:03'
+
+    // A camera removed at its row's end. No policy outlives the row.
+    function removedAfter(camera: CameraController): CameraController {
+      onTestFinished(() => camera.handleControllerRemoved())
+
+      return camera
+    }
+
+    // A camera with the block that records from its camera buffer, its first sensor drawing its zones through a function.
+    function zonedBufferCamera(): CameraControllerOptions {
+      const { options } = bufferCamera()
+
+      options.cameraCapabilities.videoSensors[0].motionZones = motionZonesFunction()
+
+      return options
+    }
+
+    // The camera's accessory as its cache holds it once saved with no admin-only mark on any characteristic, read back through the cache's JSON and numbered
+    // over a camera of the same options.
+    function restoredWithoutMarks(options: () => CameraControllerOptions): Accessory {
+      const json = JSON.parse(JSON.stringify(Accessory.serialize(numberedAccessory(removedAfter(new CameraController(options())))))) as SerializedAccessory
+
+      for (const service of json.services) {
+        for (const characteristic of [
+          ...service.characteristics,
+          ...(service.optionalCharacteristics ?? []),
+        ]) {
+          delete characteristic.props.adminOnlyAccess
+        }
+      }
+
+      return numberedAccessory(removedAfter(new CameraController(options())), undefined, Accessory.deserialize(json))
+    }
+
+    // Each characteristic of the accessory whose writes need an admin, in the accessory's order.
+    function adminWritten(accessory: Accessory): { characteristic: Characteristic, name: string }[] {
+      return accessory.services.flatMap(service => service.characteristics
+        .filter(characteristic => characteristic.props.adminOnlyAccess?.includes(Access.WRITE))
+        .map(characteristic => ({ characteristic, name: `${service.constructor.name} ${characteristic.displayName}` })))
+    }
+
+    // The status a user pairing's write of each characteristic given is answered with, all of them in one request through the accessory.
+    async function userWrites(accessory: Accessory, characteristics: readonly Characteristic[]): Promise<unknown[]> {
+      const pairings = AccessoryInfo.create(NUMBERED_USERNAME)
+
+      pairings.addPairedClient(ADMIN, Buffer.alloc(32, 1), PermissionTypes.ADMIN)
+      pairings.addPairedClient(USER, Buffer.alloc(32, 2), PermissionTypes.USER)
+      accessory._accessoryInfo = pairings
+
+      const written = await new Promise<{ characteristics: { status?: number }[] }>((resolve) => {
+        // @ts-expect-error: private access
+        accessory.handleSetCharacteristics({ username: USER } as HAPConnection, {
+          characteristics: characteristics.map(characteristic => ({ aid: accessory.aid!, iid: characteristic.iid!, value: 1 })),
+        }, (_error: unknown, response: unknown) => resolve(response as { characteristics: { status?: number }[] }))
+      })
+
+      return written.characteristics.map(({ status }) => status)
+    }
+
+    it.each([
+      [
+        'a camera with the block that records from its camera buffer and draws its zones',
+        zonedBufferCamera,
+        [
+          'CameraGlobalOperatingMode Camera Operating Mode Indicator',
+          'CameraGlobalOperatingMode HomeKit Camera Active',
+          'CameraGlobalOperatingMode Streaming Enabled',
+          'CameraMultiTierRTPStreamManagement Streaming Enabled',
+          'CameraMultiTierRTPStreamManagement Streaming Enabled',
+          'CameraWebRTCStreamManagement Streaming Enabled',
+          'CameraWebRTCStreamManagement Streaming Enabled',
+          'CameraMotionZones Active',
+          'CameraMotionZones Camera Zones',
+          'CameraBufferManagement Buffer Activity Command',
+          'CameraBufferManagement Buffer Upload Command',
+          'CameraBufferManagement Buffer Event Command',
+          'CameraBufferManagement Camera Recording Publishing Point',
+          'CameraKeyManagement Camera Key',
+          'CameraClientCertificateManagement Camera Client Certificate',
+          'CameraClientCertificateManagement Camera Client CSR',
+          'MotionSensor Motion Enabled',
+          'CameraRecordingManagement Active',
+          'CameraRecordingManagement Recording Audio Active',
+          'CameraOperatingMode Event Snapshots Active',
+          'CameraOperatingMode HomeKit Camera Active',
+          'CameraOperatingMode Periodic Snapshots Active',
+        ],
+      ],
+      [
+        'a legacy camera that records',
+        createCameraControllerOptions,
+        [
+          'CameraRecordingManagement Active',
+          'CameraRecordingManagement Recording Audio Active',
+          'CameraRecordingManagement Selected Camera Recording Configuration',
+          'CameraOperatingMode Event Snapshots Active',
+          'CameraOperatingMode HomeKit Camera Active',
+          'CameraOperatingMode Periodic Snapshots Active',
+          'CameraRTPStreamManagement Active',
+          'CameraRTPStreamManagement Active',
+        ],
+      ],
+    ] as const)('refuses a user pairing\'s write of every characteristic it marks admin-only on %s, fresh and restored from a cache saved with no mark', async (
+      _,
+      options,
+      names,
+    ) => {
+      for (const accessory of [
+        numberedAccessory(removedAfter(new CameraController(options()))),
+        restoredWithoutMarks(options),
+      ]) {
+        const marked = adminWritten(accessory)
+
+        expect(marked.map(({ name }) => name)).toEqual(names)
+        expect(await userWrites(accessory, marked.map(({ characteristic }) => characteristic)))
+          .toEqual(names.map(() => HAPStatus.INSUFFICIENT_PRIVILEGES))
+      }
+    })
   })
 
   describe('handleSnapshotRequest', () => {

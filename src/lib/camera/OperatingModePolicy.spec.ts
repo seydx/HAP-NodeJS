@@ -1,13 +1,14 @@
 import type { Mock } from 'vitest'
 
 import type { WithUUID } from '../../types.js'
+import type { SerializedCharacteristic } from '../Characteristic.js'
 import type { CameraGlobalOperatingMode, CameraOperatingMode, CameraRecordingManagement } from '../definitions/index.js'
 import type { HAPConnection } from '../util/eventedhttp.js'
 import type { OperatingModeChange, OperatingModeField, OperatingModeState } from './OperatingModePolicy.js'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { Access, Characteristic, CharacteristicEventTypes } from '../Characteristic.js'
+import { Access, Characteristic, CharacteristicEventTypes, Formats, Perms } from '../Characteristic.js'
 import { Service, ServiceEventTypes } from '../Service.js'
 import { OperatingModePolicy } from './OperatingModePolicy.js'
 
@@ -891,7 +892,8 @@ describe('operating-mode policy', () => {
     expect(saves).toHaveBeenCalledTimes(1)
   })
 
-  it('marks every projection of an admin-only field and no other', () => {
+  // The policy marks the recording's Active, a generic type, and every other field type carries the mark its definition gives it, or none.
+  it('marks the recording\'s Active admin-only, beside every projection its definition marks, and no other', () => {
     const { recordingManagement, operatingMode, global } = camera(true, addEveryOptional)
     const adminOnly = (service: Service, type: WithUUID<{ new (): Characteristic }>): unknown => service.getCharacteristic(type).props.adminOnlyAccess
 
@@ -902,10 +904,60 @@ describe('operating-mode policy', () => {
     for (const service of [operatingMode, global]) {
       expect(adminOnly(service, Characteristic.HomeKitCameraActive)).toEqual([Access.WRITE])
       expect(adminOnly(service, Characteristic.CameraOperatingModeIndicator)).toEqual([Access.WRITE])
-      expect(adminOnly(service, Characteristic.ManuallyDisabled)).toBeUndefined()
+      expect(adminOnly(service, Characteristic.ManuallyDisabled)).toEqual([Access.WRITE])
       expect(adminOnly(service, Characteristic.NightVision)).toBeUndefined()
       expect(adminOnly(service, Characteristic.ThirdPartyCameraActive)).toBeUndefined()
     }
+  })
+
+  it('leaves a HomeKit Camera Active no definition built with the props its builder gave it, the admin-only mark among them', () => {
+    // A plugin's own class of the type, which states its own access, and one restored from a save that names no definition's class, which builds a bare
+    // characteristic with the props it was saved with, read back through the cache's JSON.
+    class PluginCameraActive extends Characteristic {
+      constructor() {
+        super('HomeKit Camera Active', Characteristic.HomeKitCameraActive.UUID, {
+          format: Formats.UINT8,
+          perms: [
+            Perms.NOTIFY,
+            Perms.PAIRED_READ,
+            Perms.PAIRED_WRITE,
+            Perms.TIMED_WRITE,
+          ],
+          adminOnlyAccess: [Access.READ, Access.WRITE],
+        })
+        this.value = Characteristic.HomeKitCameraActive.ON
+      }
+    }
+
+    const json: SerializedCharacteristic = {
+      displayName: 'HomeKit Camera Active',
+      UUID: Characteristic.HomeKitCameraActive.UUID,
+      eventOnlyCharacteristic: false,
+      constructorName: 'PluginCameraActive',
+      value: Characteristic.HomeKitCameraActive.ON,
+      props: {
+        format: Formats.UINT8,
+        perms: [
+          Perms.NOTIFY,
+          Perms.PAIRED_READ,
+          Perms.PAIRED_WRITE,
+          Perms.TIMED_WRITE,
+        ],
+      },
+    }
+    const own = new PluginCameraActive()
+    const restored = Characteristic.deserialize(JSON.parse(JSON.stringify(json)))
+
+    camera(true, ({ operatingMode, global }) => {
+      operatingMode.removeCharacteristic(operatingMode.getCharacteristic(Characteristic.HomeKitCameraActive))
+      operatingMode.addCharacteristic(own)
+      global.removeCharacteristic(global.getCharacteristic(Characteristic.HomeKitCameraActive))
+      global.addCharacteristic(restored)
+    })
+
+    expect(own.props.adminOnlyAccess).toEqual([Access.READ, Access.WRITE])
+    expect(restored).not.toBeInstanceOf(Characteristic.HomeKitCameraActive)
+    expect(restored.props.adminOnlyAccess).toBeUndefined()
   })
 
   it('removes every listener it added at disposal and tells no one afterward, disposed twice', () => {
@@ -1049,17 +1101,36 @@ describe('operating-mode policy', () => {
       expect(policy.motionEnabled).toBe(false)
     })
 
-    it('marks a motion enabled whose props carry no admin-only access admin-only at the bind', () => {
+    it('restores a motion enabled saved without the admin-only mark with its definition\'s mark, which the bind keeps', () => {
       const { policy } = camera()
+      // A Motion Enabled as an accessory cache holds one saved without the admin-only mark, read back through the cache's JSON.
+      const json: SerializedCharacteristic = {
+        displayName: 'Motion Enabled',
+        UUID: Characteristic.MotionEnabled.UUID,
+        eventOnlyCharacteristic: false,
+        constructorName: 'MotionEnabled',
+        value: false,
+        props: {
+          format: Formats.BOOL,
+          perms: [
+            Perms.NOTIFY,
+            Perms.PAIRED_READ,
+            Perms.PAIRED_WRITE,
+            Perms.TIMED_WRITE,
+          ],
+        },
+      }
+      const motionEnabled = Characteristic.deserialize(JSON.parse(JSON.stringify(json)))
       const motionSensor = new Service.MotionSensor('', '')
-      const motionEnabled = motionSensor.getCharacteristic(Characteristic.MotionEnabled)
-      motionEnabled.setProps({ adminOnlyAccess: null })
 
-      expect(motionEnabled.props.adminOnlyAccess).toBeUndefined()
+      motionSensor.addCharacteristic(motionEnabled)
+
+      expect(motionEnabled.props.adminOnlyAccess).toEqual([Access.WRITE])
 
       policy.bindMotionSensor(motionSensor)
 
       expect(motionEnabled.props.adminOnlyAccess).toEqual([Access.WRITE])
+      expect(motionEnabled.value).toBe(false)
     })
 
     it('holds a restored motion enabled for serialize and the motion sensor\'s bind alone, which seeds it, and drops it at a reset', () => {

@@ -278,6 +278,7 @@ let services: Record<string, ServiceDefinition>
 let units: Record<string, UnitDefinition>
 let categories: Record<string, CategoryDefinition>
 const properties: Map<number, string> = new Map()
+let adminOnlyMask: number
 try {
   characteristics = checkDefined(plistData.PlistDictionary.HAP.Characteristics)
   services = checkDefined(plistData.PlistDictionary.HAP.Services)
@@ -287,6 +288,7 @@ try {
   categories = checkDefined(plistData.PlistDictionary.HomeKit.Categories)
 
   const props: Record<string, PropertyDefinition> = checkDefined(plistData.PlistDictionary.HAP.Properties)
+  adminOnlyMask = 1 << checkDefined(props.adminOnly).Position
   // noinspection JSUnusedLocalSymbols
   for (const [id, definition] of Object.entries(props).sort(([, aDef], [, bDef]) => aDef.Position - bDef.Position)) {
     const perm = characteristicPerm(id)
@@ -390,6 +392,11 @@ for (const [id, definition] of Object.entries(characteristics)) {
       validValues,
       validBitMasks,
       classAdditions: CharacteristicClassAdditions.get(id),
+
+      // Apple's admin-only mark asks for an admin's write, and an override states its own access where a read or a notify needs an admin too.
+      adminOnlyAccess: (definition.Properties & adminOnlyMask) === 0
+        ? undefined
+        : [Access.WRITE],
     }
 
     // call any handler which wants to manually override properties of the generated characteristic
@@ -737,8 +744,9 @@ function characteristicPerm(id: string): string | undefined {
       return 'WRITE_RESPONSE'
     case 'broadcast': // used for bluetooth
       return undefined
+    // The admin-only mark is no permission HomeKit is served: a type whose properties carry it takes adminOnlyAccess instead.
     case 'adminOnly':
-      return undefined // TODO add support for it (currently unused though)
+      return undefined
     default:
       throw new Error(`Received unknown perms id: ${id}`)
   }

@@ -94,6 +94,7 @@ const CAMERA_CHARACTERISTICS: CharacteristicRow[] = [
     UUID: '00008051-0000-1000-8000-0026BB765291',
     format: Formats.TLV8,
     perms: [Perms.PAIRED_WRITE, Perms.TIMED_WRITE],
+    adminOnlyAccess: [Access.WRITE],
     transient: true,
     sensitive: true,
   },
@@ -110,6 +111,7 @@ const CAMERA_CHARACTERISTICS: CharacteristicRow[] = [
     UUID: '00008013-0000-1000-8000-0026BB765291',
     format: Formats.TLV8,
     perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.WRITE_RESPONSE],
+    adminOnlyAccess: [Access.WRITE],
     transient: true,
   },
   {
@@ -118,6 +120,7 @@ const CAMERA_CHARACTERISTICS: CharacteristicRow[] = [
     UUID: '00008017-0000-1000-8000-0026BB765291',
     format: Formats.TLV8,
     perms: [Perms.PAIRED_WRITE],
+    adminOnlyAccess: [Access.WRITE],
     transient: true,
   },
   {
@@ -126,6 +129,7 @@ const CAMERA_CHARACTERISTICS: CharacteristicRow[] = [
     UUID: '00008014-0000-1000-8000-0026BB765291',
     format: Formats.TLV8,
     perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.WRITE_RESPONSE],
+    adminOnlyAccess: [Access.WRITE],
     transient: true,
   },
   {
@@ -144,6 +148,7 @@ const CAMERA_CHARACTERISTICS: CharacteristicRow[] = [
     UUID: '00008016-0000-1000-8000-0026BB765291',
     format: Formats.TLV8,
     perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE],
+    adminOnlyAccess: [Access.READ, Access.WRITE],
     transient: true,
     sensitive: true,
   },
@@ -153,6 +158,7 @@ const CAMERA_CHARACTERISTICS: CharacteristicRow[] = [
     UUID: '00008022-0000-1000-8000-0026BB765291',
     format: Formats.TLV8,
     perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.NOTIFY],
+    adminOnlyAccess: [Access.WRITE],
   },
   {
     displayName: 'Streaming Enabled',
@@ -248,6 +254,7 @@ const CAMERA_CHARACTERISTICS: CharacteristicRow[] = [
     UUID: '00008081-0000-1000-8000-0026BB765291',
     format: Formats.TLV8,
     perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.WRITE_RESPONSE],
+    adminOnlyAccess: [Access.WRITE],
     transient: true,
   },
   {
@@ -256,6 +263,7 @@ const CAMERA_CHARACTERISTICS: CharacteristicRow[] = [
     UUID: '00008082-0000-1000-8000-0026BB765291',
     format: Formats.TLV8,
     perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.TIMED_WRITE],
+    adminOnlyAccess: [Access.READ, Access.WRITE],
     transient: true,
     sensitive: true,
   },
@@ -500,6 +508,32 @@ describe('definitionsConformance', () => {
         'WebRTCSolicitOffer',
         'WebRTCStreamingControl',
         'WebRTCUpdateSession',
+      ])
+    })
+
+    it('marks exactly the types Apple\'s metadata marks admin-only, Button Event and Target Control List admin-only', () => {
+      expect(named(props => props.adminOnlyAccess !== undefined)).toEqual([
+        'BufferActivityCommand',
+        'BufferEventCommand',
+        'BufferUploadCommand',
+        'ButtonEvent',
+        'CameraClientCSR',
+        'CameraClientCertificate',
+        'CameraKey',
+        'CameraOperatingModeIndicator',
+        'CameraRecordingPublishingPoint',
+        'CameraZones',
+        'Dewarp',
+        'EventSnapshotsActive',
+        'FirmwareUpdateEnabled',
+        'HomeKitCameraActive',
+        'ManuallyDisabled',
+        'MotionEnabled',
+        'PeriodicSnapshotsActive',
+        'ProximityControlEnabled',
+        'RecordingAudioActive',
+        'StreamingEnabled',
+        'TargetControlList',
       ])
     })
 

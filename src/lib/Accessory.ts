@@ -698,12 +698,7 @@ export class Accessory extends EventEmitter {
       this.primaryService = service
     }
 
-    if (!this.bridged) {
-      this.enqueueConfigurationUpdate()
-    } else {
-      this.emit(AccessoryEventTypes.SERVICE_CONFIGURATION_CHANGE, { service })
-    }
-
+    this.requestConfigurationPass(service)
     this.setupServiceEventHandlers(service)
 
     return service
@@ -730,12 +725,7 @@ export class Accessory extends EventEmitter {
         }
       }
 
-      if (!this.bridged) {
-        this.enqueueConfigurationUpdate()
-      } else {
-        this.emit(AccessoryEventTypes.SERVICE_CONFIGURATION_CHANGE, { service })
-      }
-
+      this.requestConfigurationPass(service)
       service.removeAllListeners()
     }
   }
@@ -1164,6 +1154,13 @@ export class Accessory extends EventEmitter {
     } finally {
       this.replacing = false
     }
+
+    // A replacement that keeps every service still asks for the configuration pass a restart's publish makes, over the services the replacement holds.
+    for (const service of Object.values(this.controllers[id].serviceMap)) {
+      if (service) {
+        this.requestConfigurationPass(service)
+      }
+    }
   }
 
   /* The steps a removal and a replacement share, in the order a camera needs. The storage lets go of the controller, a removal purging its saved state and
@@ -1525,15 +1522,17 @@ export class Accessory extends EventEmitter {
   }
 
   /**
-   * Returns a JSON representation of this accessory suitable for delivering to HAP clients.
+   * Returns a JSON representation of this accessory suitable for delivering to HAP clients, each characteristic the connection may not read, as the
+   * published accessory decides for its bridged accessories too, answered with its default value.
    */
-  private async toHAP(connection: HAPConnection, contactGetHandlers = true): Promise<AccessoryJsonObject[]> {
+  private async toHAP(connection: HAPConnection, contactGetHandlers: boolean, readable: (characteristic: Characteristic) => boolean):
+  Promise<AccessoryJsonObject[]> {
     assert(this.aid, `aid cannot be undefined for accessory '${this.displayName}'`)
     assert(this.services.length, `accessory '${this.displayName}' does not have any services!`)
 
     const accessory: AccessoryJsonObject = {
       aid: this.aid,
-      services: await Promise.all(this.services.map(service => service.toHAP(connection, contactGetHandlers))),
+      services: await Promise.all(this.services.map(service => service.toHAP(connection, contactGetHandlers, readable))),
     }
 
     const accessories: AccessoryJsonObject[] = [accessory]
@@ -1541,7 +1540,7 @@ export class Accessory extends EventEmitter {
     if (!this.bridged) {
       accessories.push(...await Promise.all(
         this.servedBridgedAccessories()
-          .map(accessory => accessory.toHAP(connection, contactGetHandlers).then(value => value[0])),
+          .map(accessory => accessory.toHAP(connection, contactGetHandlers, readable).then(value => value[0])),
       ))
     }
 
@@ -1912,6 +1911,16 @@ export class Accessory extends EventEmitter {
     await Promise.all(Accessory.usernameRecords().map(record => store.settled(record.persistKey(username)).catch(() => undefined)))
   }
 
+  // Asks for a configuration pass over a change to the service given: the accessory's own pass where it stands alone, and its bridge's, which the change
+  // event reaches, where it is bridged.
+  private requestConfigurationPass(service: Service): void {
+    if (this.bridged) {
+      this.emit(AccessoryEventTypes.SERVICE_CONFIGURATION_CHANGE, { service })
+    } else {
+      this.enqueueConfigurationUpdate()
+    }
+  }
+
   private enqueueConfigurationUpdate(): void {
     if (this.configurationChangeDebounceTimeout) {
       return // already enqueued
@@ -2170,7 +2179,7 @@ export class Accessory extends EventEmitter {
     const contactGetHandlers = now - this.lastAccessoriesRequest > 5_000 // we query the latest value if last /accessories was more than 5s ago
     this.lastAccessoriesRequest = now
 
-    this.toHAP(connection, contactGetHandlers).then((value) => {
+    this.toHAP(connection, contactGetHandlers, characteristic => this.mayRead(connection, characteristic)).then((value) => {
       callback(undefined, {
         accessories: value,
       })
@@ -2300,6 +2309,21 @@ export class Accessory extends EventEmitter {
     }
   }
 
+  /* Whether a connection may read a characteristic, the decision a read of `/characteristics` and a fetch of the attribute database each take: a read of
+   * `/characteristics` the decision refuses is answered with insufficient privileges, and the attribute database answers such a characteristic with its
+   * default value without calling its read handler, as R15 section 6.6.2 has it answer an empty TLV to a controller that is not an admin. A characteristic
+   * whose reads need an admin is read on the connection of an admin pairing alone, which the published accessory's pairing record tells.
+   */
+  private mayRead(connection: HAPConnection, characteristic: Characteristic): boolean {
+    if (!characteristic.props.adminOnlyAccess?.includes(Access.READ)) {
+      return true
+    }
+
+    const username = connection.username
+
+    return (username !== undefined) && (this._accessoryInfo?.hasAdminPermissions(username) === true)
+  }
+
   private async handleCharacteristicRead(
     connection: HAPConnection,
     id: CharacteristicId,
@@ -2317,18 +2341,10 @@ export class Accessory extends EventEmitter {
       return { status: HAPStatus.WRITE_ONLY_CHARACTERISTIC }
     }
 
-    if (characteristic.props.adminOnlyAccess && characteristic.props.adminOnlyAccess.includes(Access.READ)) {
-      const accessoryInfo = this._accessoryInfo
-      const username = connection.username
-      if (!accessoryInfo || !username) {
-        debug('[%s] Could not verify admin permissions for Characteristic which requires admin permissions for reading (aid of %s and iid of %s)',
-          this.displayName, id.aid, id.iid)
-        return { status: HAPStatus.INSUFFICIENT_PRIVILEGES }
-      }
-
-      if (!accessoryInfo.hasAdminPermissions(username)) {
-        return { status: HAPStatus.INSUFFICIENT_PRIVILEGES }
-      }
+    if (!this.mayRead(connection, characteristic)) {
+      debug('[%s] Refused a read of a Characteristic which requires admin permissions for reading on a connection without them (aid of %s and iid of %s)',
+        this.displayName, id.aid, id.iid)
+      return { status: HAPStatus.INSUFFICIENT_PRIVILEGES }
     }
 
     return characteristic.handleGetRequest(connection).then((value) => {
@@ -2611,11 +2627,7 @@ export class Accessory extends EventEmitter {
       this.primaryService = service
     }
 
-    if (this.bridged) {
-      this.emit(AccessoryEventTypes.SERVICE_CONFIGURATION_CHANGE, { service })
-    } else {
-      this.enqueueConfigurationUpdate()
-    }
+    this.requestConfigurationPass(service)
   }
 
   private handleCharacteristicChangeEvent(accessory: Accessory, service: Service, change: ServiceCharacteristicChange): void {

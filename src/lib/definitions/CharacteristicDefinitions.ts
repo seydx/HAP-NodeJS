@@ -398,6 +398,7 @@ export class BufferActivityCommand extends Characteristic {
     super('Buffer Activity Command', BufferActivityCommand.UUID, {
       format: Formats.TLV8,
       perms: [Perms.PAIRED_WRITE],
+      adminOnlyAccess: [Access.WRITE],
       transient: true,
     })
     this.value = this.getDefaultValue()
@@ -415,6 +416,7 @@ export class BufferEventCommand extends Characteristic {
     super('Buffer Event Command', BufferEventCommand.UUID, {
       format: Formats.TLV8,
       perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.WRITE_RESPONSE],
+      adminOnlyAccess: [Access.WRITE],
       transient: true,
     })
     this.value = this.getDefaultValue()
@@ -451,6 +453,7 @@ export class BufferUploadCommand extends Characteristic {
     super('Buffer Upload Command', BufferUploadCommand.UUID, {
       format: Formats.TLV8,
       perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.WRITE_RESPONSE],
+      adminOnlyAccess: [Access.WRITE],
       transient: true,
     })
     this.value = this.getDefaultValue()
@@ -501,6 +504,7 @@ export class CameraClientCertificate extends Characteristic {
     super('Camera Client Certificate', CameraClientCertificate.UUID, {
       format: Formats.TLV8,
       perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.TIMED_WRITE],
+      adminOnlyAccess: [Access.READ, Access.WRITE],
       transient: true,
       sensitive: true,
     })
@@ -535,6 +539,7 @@ export class CameraClientCSR extends Characteristic {
     super('Camera Client CSR', CameraClientCSR.UUID, {
       format: Formats.TLV8,
       perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.WRITE_RESPONSE],
+      adminOnlyAccess: [Access.WRITE],
       transient: true,
     })
     this.value = this.getDefaultValue()
@@ -568,6 +573,7 @@ export class CameraKey extends Characteristic {
     super('Camera Key', CameraKey.UUID, {
       format: Formats.TLV8,
       perms: [Perms.PAIRED_WRITE, Perms.TIMED_WRITE],
+      adminOnlyAccess: [Access.WRITE],
       transient: true,
       sensitive: true,
     })
@@ -614,6 +620,7 @@ export class CameraOperatingModeIndicator extends Characteristic {
       maxValue: 1,
       minStep: 1,
       validValues: [0, 1],
+      adminOnlyAccess: [Access.WRITE],
     })
     this.value = this.getDefaultValue()
   }
@@ -630,6 +637,7 @@ export class CameraRecordingPublishingPoint extends Characteristic {
     super('Camera Recording Publishing Point', CameraRecordingPublishingPoint.UUID, {
       format: Formats.TLV8,
       perms: [Perms.PAIRED_READ, Perms.PAIRED_WRITE],
+      adminOnlyAccess: [Access.READ, Access.WRITE],
       transient: true,
       sensitive: true,
     })
@@ -648,6 +656,7 @@ export class CameraZones extends Characteristic {
     super('Camera Zones', CameraZones.UUID, {
       format: Formats.TLV8,
       perms: [Perms.NOTIFY, Perms.PAIRED_READ, Perms.PAIRED_WRITE],
+      adminOnlyAccess: [Access.WRITE],
     })
     this.value = this.getDefaultValue()
   }
@@ -1462,6 +1471,7 @@ export class Dewarp extends Characteristic {
         Perms.PAIRED_WRITE,
         Perms.TIMED_WRITE,
       ],
+      adminOnlyAccess: [Access.WRITE],
     })
     this.value = this.getDefaultValue()
   }
@@ -1570,6 +1580,7 @@ export class EventSnapshotsActive extends Characteristic {
       minValue: 0,
       maxValue: 1,
       validValues: [0, 1],
+      adminOnlyAccess: [Access.WRITE],
     })
     this.value = this.getDefaultValue()
   }
@@ -1661,6 +1672,7 @@ export class FirmwareUpdateEnabled extends Characteristic {
     super('Firmware Update Enabled', FirmwareUpdateEnabled.UUID, {
       format: Formats.BOOL,
       perms: [Perms.NOTIFY, Perms.PAIRED_READ, Perms.PAIRED_WRITE],
+      adminOnlyAccess: [Access.WRITE],
     })
     this.value = this.getDefaultValue()
   }
@@ -1818,6 +1830,7 @@ export class HomeKitCameraActive extends Characteristic {
       maxValue: 1,
       minStep: 1,
       validValues: [0, 1],
+      adminOnlyAccess: [Access.WRITE],
     })
     this.value = this.getDefaultValue()
   }
@@ -2290,6 +2303,7 @@ export class ManuallyDisabled extends Characteristic {
       maxValue: 1,
       minStep: 1,
       validValues: [0, 1],
+      adminOnlyAccess: [Access.WRITE],
     })
     this.value = this.getDefaultValue()
   }
@@ -2845,6 +2859,7 @@ export class PeriodicSnapshotsActive extends Characteristic {
       format: Formats.UINT8,
       perms: [Perms.NOTIFY, Perms.PAIRED_READ, Perms.PAIRED_WRITE],
       validValues: [0, 1],
+      adminOnlyAccess: [Access.WRITE],
     })
     this.value = this.getDefaultValue()
   }
@@ -3106,6 +3121,7 @@ export class ProximityControlEnabled extends Characteristic {
     super('Proximity Control Enabled', ProximityControlEnabled.UUID, {
       format: Formats.BOOL,
       perms: [Perms.NOTIFY, Perms.PAIRED_READ, Perms.PAIRED_WRITE],
+      adminOnlyAccess: [Access.WRITE],
     })
     this.value = this.getDefaultValue()
   }
@@ -3165,6 +3181,7 @@ export class RecordingAudioActive extends Characteristic {
         Perms.TIMED_WRITE,
       ],
       validValues: [0, 1],
+      adminOnlyAccess: [Access.WRITE],
     })
     this.value = this.getDefaultValue()
   }

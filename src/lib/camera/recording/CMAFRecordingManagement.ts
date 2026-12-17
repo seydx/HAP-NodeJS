@@ -26,7 +26,7 @@ import type { ServedFragment, ServedLevelFragment, ServedLevelRun, ServedReader,
 import { X509Certificate } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { Access, Characteristic } from '../../Characteristic.js'
+import { Characteristic } from '../../Characteristic.js'
 import { HAPStatus } from '../../HAPServer.js'
 import { RecordingProvisioning } from '../../model/RecordingProvisioning.js'
 import { Service } from '../../Service.js'
@@ -2645,17 +2645,6 @@ export class CMAFRecordingManagement {
     const point = this.services.buffer.getCharacteristic(Characteristic.CameraRecordingPublishingPoint)
     const certificate = this.services.certificate.getCharacteristic(Characteristic.CameraClientCertificate)
     const cameraKey = this.services.key.getCharacteristic(Characteristic.CameraKey)
-
-    // The publishing point, the Camera Key and the client certificate are written, and the publishing point and the certificate read, by an admin alone.
-    point.setProps({
-      adminOnlyAccess: [Access.READ, Access.WRITE],
-    })
-    certificate.setProps({
-      adminOnlyAccess: [Access.READ, Access.WRITE],
-    })
-    cameraKey.setProps({
-      adminOnlyAccess: [Access.WRITE],
-    })
 
     point.onGet(() => this.entry.publishingPoint === undefined
       ? ''

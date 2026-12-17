@@ -452,20 +452,6 @@ export const CharacteristicOverriding: Map<string, (generated: GeneratedCharacte
     },
   ],
   [
-    'motion-enabled',
-    (generated) => {
-      // Apple's record marks the type admin-only: a controller without admin permission may not switch a sensor's motion detection.
-      generated.adminOnlyAccess = [Access.WRITE]
-    },
-  ],
-  [
-    'streaming-enabled',
-    (generated) => {
-      // Apple's record marks the type admin-only: a controller without admin permission may not switch a camera's or a stream's streaming.
-      generated.adminOnlyAccess = [Access.WRITE]
-    },
-  ],
-  [
     'camera-key',
     (generated) => {
       // A write carries the key a hub encrypts each clip with, which is why it never stays behind as the value, in the accessory cache or in a log.
@@ -501,8 +487,9 @@ export const CharacteristicOverriding: Map<string, (generated: GeneratedCharacte
     'camera-recording-publishing-point',
     (generated) => {
       // The compatibility guide's section 4.13 gives the publishing point a paired read beside the write Apple's record gives it. Its value carries a hub's token in
-      // its URL, which is why it never stays behind as the value, in the accessory cache or in a log.
+      // its URL, which is why it never stays behind as the value, in the accessory cache or in a log, and an admin alone reads it as an admin alone writes it.
       generated.properties |= PropertyId.READ
+      generated.adminOnlyAccess = [Access.READ, Access.WRITE]
       generated.transient = true
       generated.sensitive = true
     },
@@ -569,7 +556,8 @@ export const CharacteristicOverriding: Map<string, (generated: GeneratedCharacte
     'camera-client-certificate',
     (generated) => {
       // A write carries the certificate a hub issued the camera with its authority's, and a read answers the credential in force from the recording's record,
-      // which is why neither stays behind as the value, in the accessory cache or in a log.
+      // which is why neither stays behind as the value, in the accessory cache or in a log, and an admin alone reads it as an admin alone writes it.
+      generated.adminOnlyAccess = [Access.READ, Access.WRITE]
       generated.transient = true
       generated.sensitive = true
     },

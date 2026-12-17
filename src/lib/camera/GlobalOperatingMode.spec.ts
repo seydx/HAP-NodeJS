@@ -6,6 +6,8 @@ import type { CameraGlobalOperatingMode } from '../definitions/index.js'
 import type { HAPConnection } from '../util/eventedhttp.js'
 import type { OperatingModeState } from './OperatingModePolicy.js'
 
+import { Buffer } from 'node:buffer'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -21,6 +23,7 @@ import { Accessory } from '../Accessory.js'
 import { Access, Characteristic } from '../Characteristic.js'
 import { CameraController, CameraControllerEvents, DoorbellController } from '../controller/index.js'
 import { HAPStatus } from '../HAPServer.js'
+import { AccessoryInfo, PermissionTypes } from '../model/AccessoryInfo.js'
 import { IdentifierCache } from '../model/IdentifierCache.js'
 import { Service } from '../Service.js'
 import * as uuid from '../util/uuid.js'
@@ -29,6 +32,9 @@ import '../definitions/index.js'
 
 const GLOBAL_OPERATING_MODE = 'cameraCapabilities:globalOperatingMode'
 const HUB = {} as HAPConnection
+
+// The username of the admin pairing a write through the accessory goes on.
+const ADMIN = 'AA:BB:CC:DD:EE:02'
 
 const SENSOR = videoSensor('a1b2c3d4-0000-4000-8000-000000000001')
 
@@ -301,7 +307,8 @@ describe('global operating mode', () => {
 })
 
 /* A numbered camera with the capabilities block whose global operating mode service carries Manually Disabled, with the characteristic's numbers, the
- * camera's operating-mode changes a mock, and a write that goes through the accessory on one connection, as a hub's does.
+ * camera's operating-mode changes a mock, and a write that goes through the accessory on one connection, an admin pairing's, as a hub's does. Manually
+ * Disabled is admin-only by its definition, which refuses a write on a connection without an admin before the timed-write and value checks.
  */
 function manuallyDisabledCamera(): {
   aid: number
@@ -314,8 +321,12 @@ function manuallyDisabledCamera(): {
   const cache = new IdentifierCache(NUMBERED_USERNAME)
   const accessory = numberedAccessory(camera, cache)
   const characteristic = accessory.getService(Service.CameraGlobalOperatingMode)!.addCharacteristic(Characteristic.ManuallyDisabled)
-  const connection = {} as HAPConnection
+  const connection = { username: ADMIN } as HAPConnection
   const changes = vi.fn()
+  const pairings = AccessoryInfo.create(NUMBERED_USERNAME)
+
+  pairings.addPairedClient(ADMIN, Buffer.alloc(32, 1), PermissionTypes.ADMIN)
+  accessory._accessoryInfo = pairings
 
   // The characteristic joins after the accessory was numbered, which is why it is numbered again.
   accessory._assignIDs(cache)

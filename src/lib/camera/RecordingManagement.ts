@@ -50,6 +50,7 @@ import { AudioBitrate } from './index.js'
 import { OperatingModePolicy, writeSensorStatusActive } from './OperatingModePolicy.js'
 import { ProducerReferenceTimeWriter } from './recording/ProducerReferenceTimeWriter.js'
 import { isPictureSize, ResourceRequestReason } from './StreamingOptions.js'
+import { encodeVideoCodecConfiguration, VideoAttributesTypes, VideoCodecConfigurationTypes } from './videoCodecConfiguration.js'
 
 const debug = createDebug('HAP-NodeJS:Camera:RecordingManagement')
 const hksvDebug = createDebug('HAP-NodeJS:HKSV')
@@ -170,6 +171,10 @@ export interface VideoRecordingOptions {
    * The following frame rates are required to be supported:
    * 15 fps
    * 24fps or 30fps
+   *
+   * Apple's devices read only the first 255 bytes of the list as HAP-NodeJS encodes it, which hold 15 or 16 sizes as the profiles and the levels take more
+   * or less of them. HAP-NodeJS sends the list as it is given whatever its length, because its bytes keep a hub's selected recording configuration, and the
+   * camera warns of every size no device reads.
    */
   resolutions: Resolution[]
 }
@@ -252,23 +257,11 @@ export interface SelectedH264CodecParameters {
   iFrameInterval: number
 }
 
-enum VideoCodecConfigurationTypes {
-  CODEC_TYPE = 0x01,
-  CODEC_PARAMETERS = 0x02,
-  ATTRIBUTES = 0x03,
-}
-
 enum VideoCodecParametersTypes {
   PROFILE_ID = 0x01,
   LEVEL = 0x02,
   BITRATE = 0x03,
   IFRAME_INTERVAL = 0x04,
-}
-
-enum VideoAttributesTypes {
-  IMAGE_WIDTH = 0x01,
-  IMAGE_HEIGHT = 0x02,
-  FRAME_RATE = 0x03,
 }
 
 enum SelectedCameraRecordingConfigurationTypes {
@@ -491,6 +484,12 @@ export class RecordingManagement {
   private readonly supportedConfiguration?: SupportedRecordingConfiguration
 
   /**
+   * Each size of the recording's video list no Apple device reads, in the list's order, which a management without options holds none of.
+   * @private
+   */
+  readonly unreadVideoResolutions: readonly Resolution[]
+
+  /**
    * 32 bit mask of enabled {@link EventTriggerOption}s.
    */
   private readonly eventTriggerOptions: number
@@ -602,7 +601,10 @@ export class RecordingManagement {
       const video = this._supportedVideoRecordingConfiguration(options.video)
       const audio = this._supportedAudioStreamConfiguration(options.audio)
 
-      this.supportedConfiguration = { audio, camera, video }
+      this.supportedConfiguration = { audio, camera, video: video.value }
+      this.unreadVideoResolutions = video.unread
+    } else {
+      this.unreadVideoResolutions = []
     }
 
     this.setupServiceHandlers()
@@ -1154,7 +1156,10 @@ export class RecordingManagement {
     ).toString('base64')
   }
 
-  private _supportedVideoRecordingConfiguration(videoOptions: VideoRecordingOptions): string {
+  /* The Supported Video Recording Configuration value, and each size of it no Apple device reads. The list is sent in the plugin's order whatever its length,
+   * because the value's bytes feed the hash that keeps a hub's selected recording configuration.
+   */
+  private _supportedVideoRecordingConfiguration(videoOptions: VideoRecordingOptions): { unread: readonly Resolution[], value: string } {
     if (!videoOptions.parameters) {
       throw new Error('Video parameters cannot be undefined')
     }
@@ -1167,33 +1172,12 @@ export class RecordingManagement {
       VideoCodecParametersTypes.LEVEL, videoOptions.parameters.levels,
     )
 
-    const videoStreamConfiguration = tlv.encode(
-      VideoCodecConfigurationTypes.CODEC_TYPE, videoOptions.type,
-      VideoCodecConfigurationTypes.CODEC_PARAMETERS, codecParameters,
-      VideoCodecConfigurationTypes.ATTRIBUTES, videoOptions.resolutions.map((resolution) => {
-        if (resolution.length !== 3) {
-          throw new Error('Unexpected video resolution')
-        }
+    const video = encodeVideoCodecConfiguration(videoOptions.type, codecParameters, videoOptions.resolutions)
 
-        const width = Buffer.alloc(2)
-        const height = Buffer.alloc(2)
-        const frameRate = Buffer.alloc(1)
-
-        width.writeUInt16LE(resolution[0], 0)
-        height.writeUInt16LE(resolution[1], 0)
-        frameRate.writeUInt8(resolution[2], 0)
-
-        return tlv.encode(
-          VideoAttributesTypes.IMAGE_WIDTH, width,
-          VideoAttributesTypes.IMAGE_HEIGHT, height,
-          VideoAttributesTypes.FRAME_RATE, frameRate,
-        )
-      }),
-    )
-
-    return tlv.encode(
-      SupportedVideoRecordingConfigurationTypes.VIDEO_CODEC_CONFIGURATION, videoStreamConfiguration,
-    ).toString('base64')
+    return {
+      unread: video.unread,
+      value: tlv.encode(SupportedVideoRecordingConfigurationTypes.VIDEO_CODEC_CONFIGURATION, video.value).toString('base64'),
+    }
   }
 
   private _supportedAudioStreamConfiguration(audioOptions: AudioRecordingOptions): string {

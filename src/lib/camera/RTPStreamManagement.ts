@@ -39,6 +39,12 @@ import {
 } from './capabilities/setupEndpoints.js'
 import { encodeSupportedRTPConfiguration } from './capabilities/supportedRtpConfiguration.js'
 import RTPProxy from './RTPProxy.js'
+import {
+  encodeVideoCodecConfiguration,
+  readableOrder,
+  VIDEO_CODEC_CONFIGURATION_READ_LENGTH,
+  VideoAttributesTypes,
+} from './videoCodecConfiguration.js'
 
 const debug = createDebug('HAP-NodeJS:Camera:RTPStreamManagement')
 
@@ -62,24 +68,12 @@ enum SupportedVideoStreamConfigurationTypes {
   VIDEO_CODEC_CONFIGURATION = 0x01,
 }
 
-enum VideoCodecConfigurationTypes {
-  CODEC_TYPE = 0x01,
-  CODEC_PARAMETERS = 0x02,
-  ATTRIBUTES = 0x03,
-}
-
 enum VideoCodecParametersTypes {
   PROFILE_ID = 0x01,
   LEVEL = 0x02,
   PACKETIZATION_MODE = 0x03,
   CVO_ENABLED = 0x04,
   CVO_ID = 0x05, // ID for CVO RTP extension, value in range from 1 to 14
-}
-
-enum VideoAttributesTypes {
-  IMAGE_WIDTH = 0x01,
-  IMAGE_HEIGHT = 0x02,
-  FRAME_RATE = 0x03,
 }
 
 /**
@@ -269,6 +263,12 @@ function isLegacySRTPOptions(options: CameraStreamingOptions): options is Camera
  */
 export interface VideoStreamingOptions {
   codec: H264CodecParameters
+  /**
+   * Each size the camera streams, as its width, height and frame rate. Apple's devices read only the first 255 bytes of the list as HAP-NodeJS encodes it,
+   * which hold 14 to 16 sizes as the profiles, the levels and a CVO ID take more or less of them. HAP-NodeJS sends a list that fits as it is given, and a
+   * longer one in this order: each size R15 requires that the list offers, once at its highest frame rate, then 320x240 at 15 fps, which an Apple Watch
+   * selects, then every other size in the list's order. The camera warns of every size no device reads.
+   */
   resolutions: Resolution[]
   cvoId?: number
 }
@@ -529,6 +529,11 @@ export class RTPStreamManagement {
   readonly supportedRTPConfiguration: string
   readonly supportedVideoStreamConfiguration: string
   readonly supportedAudioStreamConfiguration: string
+  /**
+   * Each size of the stream's video list no Apple device reads, in the order the list is sent.
+   * @private
+   */
+  readonly unreadVideoResolutions: readonly Resolution[]
 
   private activeConnection?: HAPConnection
   private readonly activeConnectionClosedListener: (callback?: CharacteristicSetCallback) => void
@@ -597,7 +602,10 @@ export class RTPStreamManagement {
     }
 
     this.supportedRTPConfiguration = encodeSupportedRTPConfiguration(this.supportedCryptoSuites)
-    this.supportedVideoStreamConfiguration = RTPStreamManagement._supportedVideoStreamConfiguration(options.video)
+    const video = RTPStreamManagement._supportedVideoStreamConfiguration(options.video)
+
+    this.supportedVideoStreamConfiguration = video.value
+    this.unreadVideoResolutions = video.unread
     this.supportedAudioStreamConfiguration = this._supportedAudioStreamConfiguration(options.audio)
 
     this.activeConnectionClosedListener = this._handleStopStream.bind(this)
@@ -1503,7 +1511,10 @@ export class RTPStreamManagement {
     guardedUpdate(this.service.getCharacteristic(Characteristic.StreamingStatus), tlv.encode(StreamingStatusTypes.STATUS, this.streamStatus).toString('base64'))
   }
 
-  private static _supportedVideoStreamConfiguration(videoOptions: VideoStreamingOptions): string {
+  /* The Supported Video Stream Configuration value, and each size of it no Apple device reads. A list whose Video Codec Configuration fits the bytes a device
+   * reads is sent in the plugin's order, and a longer one leads with the sizes a device selects, which readableOrder puts first.
+   */
+  private static _supportedVideoStreamConfiguration(videoOptions: VideoStreamingOptions): { unread: readonly Resolution[], value: string } {
     if (!videoOptions.codec) {
       throw new Error('Video codec cannot be undefined')
     }
@@ -1527,33 +1538,16 @@ export class RTPStreamManagement {
       ])
     }
 
-    const videoStreamConfiguration = tlv.encode(
-      VideoCodecConfigurationTypes.CODEC_TYPE, VideoCodecType.H264,
-      VideoCodecConfigurationTypes.CODEC_PARAMETERS, codecParameters,
-      VideoCodecConfigurationTypes.ATTRIBUTES, videoOptions.resolutions.map((resolution) => {
-        if (resolution.length !== 3) {
-          throw new Error('Unexpected video resolution')
-        }
+    let video = encodeVideoCodecConfiguration(VideoCodecType.H264, codecParameters, videoOptions.resolutions)
 
-        const width = Buffer.alloc(2)
-        const height = Buffer.alloc(2)
-        const frameRate = Buffer.alloc(1)
+    if (video.value.length > VIDEO_CODEC_CONFIGURATION_READ_LENGTH) {
+      video = encodeVideoCodecConfiguration(VideoCodecType.H264, codecParameters, readableOrder(videoOptions.resolutions))
+    }
 
-        width.writeUInt16LE(resolution[0], 0)
-        height.writeUInt16LE(resolution[1], 0)
-        frameRate.writeUInt8(resolution[2], 0)
-
-        return tlv.encode(
-          VideoAttributesTypes.IMAGE_WIDTH, width,
-          VideoAttributesTypes.IMAGE_HEIGHT, height,
-          VideoAttributesTypes.FRAME_RATE, frameRate,
-        )
-      }),
-    )
-
-    return tlv.encode(
-      SupportedVideoStreamConfigurationTypes.VIDEO_CODEC_CONFIGURATION, videoStreamConfiguration,
-    ).toString('base64')
+    return {
+      unread: video.unread,
+      value: tlv.encode(SupportedVideoStreamConfigurationTypes.VIDEO_CODEC_CONFIGURATION, video.value).toString('base64'),
+    }
   }
 
   private checkForLegacyAudioCodecRepresentation(codecs: AudioStreamingCodec[]) { // we basically merge the samplerates here

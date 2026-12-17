@@ -1,8 +1,11 @@
+import type { MockInstance } from 'vitest'
+
 import type { BufferCamera, ScriptedTierDelegate } from '../../test-utils/cameraFixtures.js'
 import type { CharacteristicValue, Nullable, WithUUID } from '../../types.js'
 import type { SerializedAccessory } from '../Accessory.js'
 import type { CameraReporter } from '../camera/diagnostics/CameraReporter.js'
 import type { CameraProblem } from '../camera/diagnostics/problems.js'
+import type { Resolution } from '../camera/index.js'
 import type { OperatingModeChange, OperatingModePolicy, StreamingEnabledChange } from '../camera/OperatingModePolicy.js'
 import type { BufferRecorder, RecordingAdmission } from '../camera/recording/BufferRecorder.js'
 import type { ServedRecording, ServedRecordings } from '../camera/recording/ServedRecording.js'
@@ -72,7 +75,7 @@ import { decodeCameraClientCertificateStatus } from '../camera/capabilities/prov
 import { CameraVideoQuality } from '../camera/capabilities/streamTiers.js'
 import { CameraZoneApplicationMethod, encodeCameraZones } from '../camera/capabilities/zones.js'
 import { onCameraProblem } from '../camera/diagnostics/problems.js'
-import { CameraSensorIntent, EventTriggerOption } from '../camera/index.js'
+import { CameraSensorIntent, EventTriggerOption, H264Profile } from '../camera/index.js'
 import { MotionZonesManagement } from '../camera/MotionZonesManagement.js'
 import { CMAFRecordingManagement } from '../camera/recording/CMAFRecordingManagement.js'
 import { TierTable } from '../camera/TierTable.js'
@@ -1133,6 +1136,144 @@ describe('CameraController', () => {
         expect(await userWrites(accessory, marked.map(({ characteristic }) => characteristic)))
           .toEqual(names.map(() => HAPStatus.INSUFFICIENT_PRIVILEGES))
       }
+    })
+  })
+
+  describe('a legacy camera\'s video lists past the part a device reads', () => {
+    // The issue's list of 26 sizes: a 4:3 ladder at 30 and 15 fps, its 320x240 at 30 alone and its 320x240 at 15 at the 24th place.
+    const ISSUE_26: Resolution[] = [
+      1440,
+      1200,
+      1080,
+      960,
+      864,
+      768,
+      720,
+      540,
+      480,
+      384,
+      360,
+      240,
+      180,
+    ].flatMap((height): Resolution[] => (height === 240)
+      ? [
+          [320, 240, 30],
+          [320, 240, 15],
+        ]
+      : [
+          [height * 4 / 3, height, 30],
+          [height * 4 / 3, height, 15],
+        ])
+
+    // The sizes no device reads of the issue's list as the camera sends it, the sizes R15 requires and 320x240 at 15 leading.
+    const UNREAD_26 = '1024x768 at 15 fps, 960x720 at 30 fps, 960x720 at 15 fps, 720x540 at 30 fps, 720x540 at 15 fps, 640x480 at 15 fps, 512x384 at 30 fps, '
+      + '512x384 at 15 fps, 480x360 at 15 fps, 240x180 at 30 fps, or 240x180 at 15 fps'
+
+    const STREAMING_WARNING = `[Camera] Apple's devices read only the first part of the camera's list of streaming video resolutions, and no device reads ${UNREAD_26}.`
+
+    // The sizes no device reads of the issue's list as the camera's recording sends it, in the plugin's order over three profiles.
+    const UNREAD_RECORDING = '720x540 at 15 fps, 640x480 at 30 fps, 640x480 at 15 fps, 512x384 at 30 fps, 512x384 at 15 fps, 480x360 at 30 fps, '
+      + '480x360 at 15 fps, 320x240 at 30 fps, 320x240 at 15 fps, 240x180 at 30 fps, or 240x180 at 15 fps'
+
+    // A legacy camera of two streams whose streams, and whose recording where the row says, send the issue's list, removed at its row's end.
+    function longLists(recording = false): CameraController {
+      const camera = new CameraController(createCameraControllerOptions(
+        recording
+          ? {
+              ...mockRecordingOptions,
+              video: {
+                ...mockRecordingOptions.video,
+                resolutions: ISSUE_26,
+              },
+            }
+          : mockRecordingOptions,
+        {
+          ...mockStreamingOptions,
+          video: {
+            ...mockStreamingOptions.video,
+            codec: {
+              levels: mockStreamingOptions.video.codec.levels,
+              profiles: [H264Profile.BASELINE, H264Profile.MAIN],
+            },
+            resolutions: ISSUE_26,
+          },
+        },
+      ))
+
+      onTestFinished(() => camera.handleControllerRemoved())
+
+      return camera
+    }
+
+    // Every warning of a list no device reads whole the console has printed in the row.
+    function listWarnings(warn: MockInstance): string[] {
+      return warn.mock.calls.map(([line]) => String(line)).filter(line => line.includes('Apple\'s devices read only the first part'))
+    }
+
+    // Publishes an accessory through the advertiser the suite mocks, and destroys it as the row ends.
+    async function published(target: Accessory, username: string): Promise<void> {
+      onTestFinished(async () => {
+        await target.destroy()
+      })
+
+      await target.publish({
+        advertiser: MDNSAdvertiser.BONJOUR,
+        category: Categories.CAMERA,
+        pincode: '031-45-154',
+        username,
+      })
+    }
+
+    it('warns once of a camera of two streams at its first context, naming the camera and every size no device reads, alone and through a bridge, a '
+      + 'publish\'s context warning no more', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const alone = new Accessory('Camera', uuid.generate('long-list-alone'))
+      const bridge = new Bridge('Bridge', uuid.generate('long-list-bridge'))
+      const bridged = new Accessory('Camera', uuid.generate('long-list-bridged'))
+
+      alone.configureController(longLists())
+      bridge.addBridgedAccessory(bridged)
+      bridged.configureController(longLists())
+
+      expect(listWarnings(warn)).toEqual([STREAMING_WARNING, STREAMING_WARNING])
+
+      await published(alone, 'AA:BB:CC:00:00:01')
+      await published(bridge, 'AA:BB:CC:00:00:02')
+
+      expect(listWarnings(warn)).toEqual([STREAMING_WARNING, STREAMING_WARNING])
+    })
+
+    it('warns of a long recording list once beside the streaming list, again at a replacement as a restart does, and for a camera never published', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const accessory = new Accessory('Camera', uuid.generate('long-list-replaced'))
+      const camera = longLists(true)
+
+      accessory.configureController(camera)
+
+      const [streaming, recording] = listWarnings(warn)
+
+      expect(streaming).toBe(STREAMING_WARNING)
+      expect(recording).toBe('[Camera] Apple\'s devices read only the first part of the camera\'s list of recording video resolutions, and no device reads '
+        + `${UNREAD_RECORDING}.`)
+
+      accessory.replaceController(camera, longLists(true))
+
+      expect(listWarnings(warn)).toEqual([
+        streaming,
+        recording,
+        streaming,
+        recording,
+      ])
+    })
+
+    it('warns of nothing where a device reads every size of both lists', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const camera = new CameraController(createCameraControllerOptions())
+
+      onTestFinished(() => camera.handleControllerRemoved())
+      new Accessory('Camera', uuid.generate('short-lists')).configureController(camera)
+
+      expect(listWarnings(warn)).toEqual([])
     })
   })
 

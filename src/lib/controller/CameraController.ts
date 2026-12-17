@@ -9,6 +9,7 @@ import type {
   RecordingManagementServices,
   RecordingManagementState,
   RecordingPacket,
+  Resolution,
   RTPStreamManagementState,
   SnapshotRequest,
   StreamingRequest,
@@ -105,6 +106,9 @@ const OUT_OF_SERVICE = 'as the camera went out of service: every join waiting on
 
 // Every state a plugin may state of its camera's source.
 const SOURCE_STATES: readonly CameraSourceState[] = ['available', 'recovering', 'away']
+
+// Joins the sizes a warning names into one phrase, as "1920x1440 at 15 fps, 1600x1200 at 15 fps, or 320x180 at 30 fps".
+const RESOLUTION_LIST = new Intl.ListFormat('en', { type: 'disjunction' })
 
 // The status a resource request's snapshot is refused with for each cause the snapshot gate of a camera with the capabilities block answers.
 const SNAPSHOT_STATUSES: Readonly<Record<SnapshotRefusal, HAPStatus>> = {
@@ -3013,6 +3017,7 @@ export class CameraController extends EventEmitter implements SerializableContro
       }
 
       writeSensorStatusActive([this.motionService, this.occupancyService].filter(sensor => sensor !== undefined), this.operatingMode.homeKitCameraActive)
+      this.warnOfUnreadResolutions(context)
     }
 
     // The accessory hands a context carrying a username only once its controller storage has restored this controller, which means the first one is where the
@@ -3029,6 +3034,26 @@ export class CameraController extends EventEmitter implements SerializableContro
        */
       if (this.bufferRecording === undefined) {
         void RecordingProvisioning.clearProvisioning(context.username, context.accessoryUUID)
+      }
+    }
+  }
+
+  /* Warns once of each video list of a legacy camera, the streams' and the recording's, that holds sizes no Apple device reads, naming the camera by its
+   * Accessory Information. Every stream sends the one list the streaming options give, which is why the first stream's tells of them all, and a camera
+   * with the capabilities block sends neither list.
+   */
+  private warnOfUnreadResolutions(context: ControllerAccessoryContext): void {
+    const name = context.accessoryInformation.getCharacteristic(Characteristic.Name).value
+    const lists: readonly (readonly [list: string, unread: readonly Resolution[]])[] = [
+      ['streaming', this.streamManagements[0]?.unreadVideoResolutions ?? []],
+      ['recording', this.recordingManagement?.unreadVideoResolutions ?? []],
+    ]
+
+    for (const [list, unread] of lists) {
+      if (unread.length > 0) {
+        const sizes = RESOLUTION_LIST.format(unread.map(([width, height, frameRate]) => `${width}x${height} at ${frameRate} fps`))
+
+        console.warn(`[${name}] Apple's devices read only the first part of the camera's list of ${list} video resolutions, and no device reads ${sizes}.`)
       }
     }
   }

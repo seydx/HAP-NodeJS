@@ -25,7 +25,8 @@ export class SensorRegistry {
 
   /**
    * The sensor UUIDs, in lowercase, in the registry's order: every sensor labelled Primary first and the rest after, each group in the plugin's order. A
-   * controller shows the sensor that comes first, and the Primary sensor's picture leads whatever order the plugin lists its sensors in.
+   * controller on iOS 27.3 shows every sensor and lets the viewer change between them, and a hub's snapshot that names no sensor is answered from the
+   * first, which is the Primary sensor whatever order the plugin lists its sensors in.
    */
   readonly sensorUUIDs: readonly string[]
 
@@ -41,7 +42,8 @@ export class SensorRegistry {
 
   /**
    * Validates each sensor and encodes its Sensor Configuration in the plugin's order, then puts every sensor labelled Primary first and the rest after, each
-   * group in the plugin's order, because a controller shows the sensor that comes first; the UUIDs and the Camera Capabilities value take that order.
+   * group in the plugin's order, because a hub's snapshot that names no sensor is answered from the first; the UUIDs and the Camera Capabilities value take that
+   * order.
    * It throws a `TypeError` for the first UUID fault in the plugin's order, a sensor UUID that is not a UUID or one that sensors share, through
    * {@link validateSensorUUIDs}, and then for the first configuration in that order Camera Capabilities cannot encode. A UUID fault at a later index
    * comes before an encode fault at an earlier one, and an index the error names is the sensor's index in the plugin's list.

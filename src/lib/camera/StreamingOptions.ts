@@ -547,10 +547,11 @@ export interface CameraVideoTierOptions {
   keepRunning?: boolean
   /**
    * What the camera uses the tier for: `'view'` offers it to viewers at home and from away and records it never, `'record'` records it and offers it to
-   * no viewer, and `'both'` does both. Left out, the tier follows the camera: `'both'` on the video sensor the camera capabilities block's `recording`
-   * option records, the first by default, and `'view'` on every other sensor. Where `recording` is `false`, a tier whose use is `'both'` is viewed and
-   * one whose use is `'record'` is used for nothing, which one `tier-unused` debug event under `HAP-NodeJS:Camera:Controller` tells, and turning
-   * recording off and on changes no stream tier list.
+   * no viewer, and `'both'` does both. Left out, the tier reads `'both'` on every sensor of a camera that records. A camera records each sensor that has a
+   * tier whose use is `'both'` or `'record'`, which means a plugin leaves a sensor out of recording by giving every one of its tiers the use `'view'`: that
+   * sensor is viewed alone, and the Home app shows "No Recording" on its side of the camera. Where the block's `recording` is `false`, a tier
+   * whose use is `'both'` is viewed and one whose use is `'record'` is used for nothing, which one `tier-unused` debug event under
+   * `HAP-NodeJS:Camera:Controller` tells, and turning recording off and on changes no stream tier list.
    *
    * A tier whose use is `'record'` is offered nowhere: it is in neither stream service's list of stream tiers, it is no capability in Camera Capabilities
    * and no layer of a view from away, and a Start that names it is refused as one naming a tier the sensor does not offer. It is recorded as any recorded
@@ -562,8 +563,8 @@ export interface CameraVideoTierOptions {
    * inside every tier's stream leaves `source` at `'tier'`, where no view reads such a tier.
    *
    * The camera controller's constructor throws a `TypeError` for a value that is none of these and for a sensor whose every tier's use is `'record'`,
-   * and, where the camera records, for a use of `'both'` or `'record'` on a sensor it does not record, for a sensor it records whose every tier's use is
-   * `'view'` and for two tiers it records of one quality.
+   * and, where the camera records, for a camera whose every tier on every sensor has the use `'view'` and for two tiers of one sensor it records of one
+   * quality.
    */
   use?: CameraTierUse
   /**
@@ -636,9 +637,9 @@ export interface CameraAudioTier {
 /**
  * One video sensor of a camera with the camera capabilities block, stated once: the library derives from it the sensor's Sensor Configuration in Camera
  * Capabilities, the stream tiers its stream services advertise and, where it takes zones, its Camera Motion Zones service. The camera lists its sensors in
- * the order the block gives them, the first labelled Primary and the rest Generic, in Camera Capabilities and in its stream services alike, because a
- * controller shows the sensor that comes first. The library fills in each value only it chooses: each sensor's type, one capability for each tier it
- * offers to viewers, HEVC video, Opus audio and both payload types.
+ * the order the block gives them, the first labelled Primary and the rest Generic, in Camera Capabilities and in its stream services alike. A controller
+ * on iOS 27.3 shows every sensor, opens each one's streams at a view and lets the viewer change between them, starting with the first. The library fills
+ * in each value only it chooses: each sensor's type, one capability for each tier it offers to viewers, HEVC video, Opus audio and both payload types.
  *
  * @group Camera
  */
@@ -822,7 +823,8 @@ export interface CameraSnapshotRequest {
    */
   readonly reason?: ResourceRequestReason
   /**
-   * The UUID of the video sensor the snapshot shows, the camera's first, in lowercase.
+   * The UUID of the video sensor the snapshot shows, in lowercase: the one a hub's open over the data stream names, and the camera's first for an open
+   * that names none or a sensor the camera does not list, and for a resource request, which names none.
    */
   readonly sensorUUID: string
   /**
@@ -833,10 +835,11 @@ export interface CameraSnapshotRequest {
 }
 
 /**
- * The part of a snapshot's request that each of the library's fetches of a picture carries, the asked size and the hub's reason, a type of the library's
- * own that the camera barrel does not name.
+ * The part of a snapshot's request that each of the library's fetches of a picture carries, the asked size and the hub's reason, and the video sensor a
+ * data stream open names where the camera lists it, absent where the open names none or a sensor the camera does not list, which the fetch answers with
+ * the camera's first, a type of the library's own that the camera barrel does not name.
  */
-export type SnapshotFetchRequest = Pick<CameraSnapshotRequest, 'height' | 'reason' | 'width'>
+export type SnapshotFetchRequest = Pick<CameraSnapshotRequest, 'height' | 'reason' | 'width'> & Partial<Pick<CameraSnapshotRequest, 'sensorUUID'>>
 
 /**
  * Why the snapshot gate of a camera with the camera capabilities block refuses a snapshot, a cause each path answers with a status of its own:
@@ -873,21 +876,20 @@ export interface ValidatedVideoSensors {
    */
   readonly motionZones: ReadonlyMap<string, NonNullable<CameraVideoSensor['motionZones']>>
   /**
-   * The recorded sensor, by its UUID in lowercase, its recorded tiers, the supply of each and its served tier: the sensor the block's recording option
-   * names, the first where it names none; each tier of that sensor whose use is `'both'` or `'record'`, stated or followed, in the sensor's order; each
-   * recorded tier's prebuffer in milliseconds by its identifier, the camera's stated prebuffer on a buffered tier and 0 on a tier on demand; the served
-   * tier, which a hub's recording is served from, the best buffered tier by {@link bestStreamTier} or the best recorded tier where none is buffered, read
-   * over every recorded tier's encoding, offered or not; and the camera's prebuffer, the served tier's, which is the camera's stated prebuffer where a
-   * recorded tier is buffered and 0 otherwise. Every reader of the recorded tiers and of their supply reads this one answer, which is absent for a camera
-   * whose recording option is `false`, since it records nothing.
+   * Each recorded sensor, in the sensors' order, a sensor recorded where it has a tier whose use is `'both'` or `'record'`, stated or followed: its UUID in
+   * lowercase; each such tier, in the sensor's order; each recorded tier's prebuffer in milliseconds by its identifier, the camera's stated prebuffer on a
+   * buffered tier and 0 on a tier on demand; the served tier, which a hub's recording of the sensor is served from, the best buffered tier by
+   * {@link bestStreamTier} or the best recorded tier where none is buffered, read over every recorded tier's encoding, offered or not; and the sensor's
+   * prebuffer, the served tier's, which is the camera's stated prebuffer where a recorded tier is buffered and 0 otherwise. Every reader of the recorded
+   * tiers and of their supply reads this one answer, which is empty for a camera whose recording option is `false`, since it records nothing.
    */
-  readonly recorded?: {
+  readonly recorded: readonly {
     readonly prebuffer: number
     readonly prebuffers: ReadonlyMap<number, number>
     readonly sensorUUID: string
     readonly served: number
     readonly tierIds: CameraRecordingTierIds
-  }
+  }[]
   /**
    * The most sessions each sensor's multi-tier service holds, the block's own or the specification's floor by default, which each management takes.
    */
@@ -1086,85 +1088,73 @@ function statedPrebuffer(prebuffer: unknown): number {
   return prebuffer
 }
 
-/* The recorded sensor, its recorded tiers, the supply of each and its served tier of a camera that records: the sensor the block's recording option
- * names, the first where it names none and read in lowercase as every sensor's UUID is, then the prebuffer it states, then each tier of that sensor whose
- * use is 'both' or 'record', stated or followed, in the sensor's order, which is the order their refusals are read in. Each refusal is a TypeError naming
- * its member and the sensor by its UUID in lowercase, read in this order: a sensor named by anything but a string or that the block does not list, a
- * prebuffer the camera cannot state, a tier of any other sensor whose use is 'both' or 'record', the first in the plugin's order, a recorded sensor whose
- * every tier's use is 'view', and two recorded tiers of one quality, the first two in the sensor's order. Each recorded tier is buffered at the camera's
- * stated prebuffer unless it states recordOnDemand true, and is on demand at 0 where it does or the camera states none. The served tier is the best
- * buffered tier by the rule of bestStreamTier, and the best recorded tier where none is buffered, read over every recorded tier's encoding, offered or
- * not, in the sensor's order. The camera's prebuffer is the served tier's, which is the stated one where a recorded tier is buffered and 0 where every
- * recorded tier is on demand.
+/* Each recorded sensor of a camera that records, in the sensors' order: each sensor with a tier whose use is 'both' or 'record', stated or followed, read
+ * in lowercase as every sensor's UUID is, with each such tier in the sensor's order, after the prebuffer the camera states. Each refusal is a TypeError
+ * naming its member, read in this order: a prebuffer the camera cannot state, two recorded tiers of one quality within one sensor, the first two in the
+ * sensor's order of the first sensor in the plugin's order that has them, and a camera whose every tier on every sensor reads 'view', which a camera of
+ * one sensor tells by that sensor's UUID and a camera of more than one tells naming none. A sensor whose every tier reads 'view' is viewed alone and
+ * refused nothing. Each recorded tier is buffered at the camera's stated prebuffer unless it states recordOnDemand true, and is on demand at 0 where it
+ * does or the camera states none. A sensor's served tier is its best buffered tier by the rule of bestStreamTier, and its best recorded tier where none
+ * is buffered, read over every recorded tier's encoding, offered or not, in the sensor's order. A sensor's prebuffer is its served tier's, which is the
+ * stated one where one of its recorded tiers is buffered and 0 where each is on demand.
  */
 function recordedOf(
   built: readonly { readonly encodings: ReadonlyMap<number, VideoStreamTier>, readonly sensor: CameraVideoSensor, readonly sensorUUID: string }[],
   recording: CameraBufferRecordingOptions | undefined,
-): NonNullable<ValidatedVideoSensors['recorded']> {
-  const { prebuffer: stated, sensorUUID: namedSensor } = recording ?? {}
-  const recordedSensor = (namedSensor === undefined)
-    ? built[0]
-    : built.find(({ sensorUUID }) => (typeof namedSensor === 'string') && (sensorUUID === namedSensor.toLowerCase()))
+): ValidatedVideoSensors['recorded'] {
+  const prebuffer = statedPrebuffer(recording?.prebuffer)
+  const recorded = built.flatMap(({ encodings, sensor, sensorUUID }) => {
+    const recordedTiers = sensor.tiers.filter(({ use }) => use !== 'view')
 
-  if (recordedSensor === undefined) {
-    const shown = (typeof namedSensor === 'string')
-      ? namedSensor.toLowerCase()
-      : String(namedSensor)
-
-    throw new TypeError(`The recording option of the camera capabilities block names the video sensor "${shown}", which the block does not list.`)
-  }
-
-  const prebuffer = statedPrebuffer(stated)
-  const { encodings, sensor, sensorUUID } = recordedSensor
-
-  for (const other of built) {
-    const misplaced = (other === recordedSensor)
-      ? undefined
-      : other.sensor.tiers.find(({ use }) => (use === 'both') || (use === 'record'))
-
-    if (misplaced !== undefined) {
-      throw new TypeError(`The tier ${misplaced.id} of the video sensor "${other.sensorUUID}" has the use '${misplaced.use}', but the camera records the video `
-        + `sensor "${sensorUUID}", and a tier of any other sensor is viewed alone.`)
-    }
-  }
-
-  const recordedTiers = sensor.tiers.filter(({ use }) => use !== 'view')
-
-  if (recordedTiers.length === 0) {
-    throw new TypeError(`The video sensor "${sensorUUID}", which the camera records, gives every tier the use 'view', but the camera records at least one: give `
-      + 'a tier the use \'both\' or \'record\', or give the recording option as false.')
-  }
-
-  const qualities = new Map<CameraVideoQuality, number>()
-
-  for (const { id, quality } of recordedTiers) {
-    const other = qualities.get(quality)
-
-    if (other !== undefined) {
-      throw new TypeError(`The video sensor "${sensorUUID}" records the tiers ${other} and ${id}, which share the quality ${qualityName(quality)}, but a camera `
-        + 'records no two tiers of one quality: give the use \'view\' to a tier it need not record, or drop one.')
+    if (recordedTiers.length === 0) {
+      return []
     }
 
-    qualities.set(quality, id)
+    const qualities = new Map<CameraVideoQuality, number>()
+
+    for (const { id, quality } of recordedTiers) {
+      const other = qualities.get(quality)
+
+      if (other !== undefined) {
+        throw new TypeError(`The video sensor "${sensorUUID}" records the tiers ${other} and ${id}, which share the quality ${qualityName(quality)}, but a camera `
+          + 'records no two tiers of one quality: give the use \'view\' to a tier it need not record, or drop one.')
+      }
+
+      qualities.set(quality, id)
+    }
+
+    const prebuffers = new Map(recordedTiers.map(({ id, recordOnDemand }) => [
+      id,
+      (recordOnDemand === true)
+        ? 0
+        : prebuffer,
+    ]))
+    const recordedEncodings = recordedTiers.map(({ id }) => encodings.get(id)!)
+    const served = (bestStreamTier(recordedEncodings.filter(({ identifier }) => prebuffers.get(identifier)! > 0)) ?? bestStreamTier(recordedEncodings)!).identifier
+
+    // The quality check leaves one to four ids, each the id of a tier of its own quality, which the type states.
+    return [
+      {
+        prebuffer: prebuffers.get(served)!,
+        prebuffers,
+        sensorUUID,
+        served,
+        tierIds: Object.freeze(Array.from(prebuffers.keys())) as CameraRecordingTierIds,
+      },
+    ]
+  })
+
+  if (recorded.length > 0) {
+    return recorded
   }
 
-  const prebuffers = new Map(recordedTiers.map(({ id, recordOnDemand }) => [
-    id,
-    (recordOnDemand === true)
-      ? 0
-      : prebuffer,
-  ]))
-  const recordedEncodings = recordedTiers.map(({ id }) => encodings.get(id)!)
-  const served = (bestStreamTier(recordedEncodings.filter(({ identifier }) => prebuffers.get(identifier)! > 0)) ?? bestStreamTier(recordedEncodings)!).identifier
-
-  // The quality check leaves one to four ids, each the id of a tier of its own quality, which the type states.
-  return {
-    prebuffer: prebuffers.get(served)!,
-    prebuffers,
-    sensorUUID,
-    served,
-    tierIds: Object.freeze(Array.from(prebuffers.keys())) as CameraRecordingTierIds,
+  if (built.length === 1) {
+    throw new TypeError(`The video sensor "${built[0].sensorUUID}", which the camera records, gives every tier the use 'view', but the camera records at least `
+      + 'one: give a tier the use \'both\' or \'record\', or give the recording option as false.')
   }
+
+  throw new TypeError('Every tier of every video sensor has the use \'view\', but a camera that records records at least one: give a tier the use \'both\' '
+    + 'or \'record\', or give the recording option as false.')
 }
 
 /**
@@ -1193,9 +1183,9 @@ export function validateSensorUUIDs(sensorUUIDs: readonly string[]): void {
 /**
  * The best of the video tiers given: the one with the most pixels, the higher target bitrate deciding between two of one size, and the earlier given
  * between two alike in size and bitrate. Over a sensor's offered tiers it is the sensor's sound tier, which a view from away takes its sound from, unless
- * the sensor's audio states its source `'shared'` and the sensor holds the camera's recorded tiers. By the same rule a camera's served tier, which a hub's
- * recording is served from, is the best buffered tier it records, or the best tier it records where none is buffered, read over every recorded tier's
- * encoding, offered or not.
+ * the sensor's audio states its source `'shared'` and the camera records the sensor. By the same rule a recorded sensor's served tier, which a hub's
+ * recording of it is served from, is the best buffered tier it records, or the best tier it records where none is buffered, read over every recorded
+ * tier's encoding, offered or not.
  * @param tiers - The tiers, each a sensor's in the sensor's order.
  * @returns The best tier, or `undefined` where none is given.
  */
@@ -1218,21 +1208,21 @@ export function bestStreamTier(tiers: Iterable<VideoStreamTier>): VideoStreamTie
 
 /**
  * Validates a camera's video sensors and builds from them what the camera advertises and streams: each sensor's Sensor Configuration, its tier set, which
- * carries its sound's source and its sound tier, its `motionZones` function, the recorded tiers with the supply of each and the served tier, and the tiers
- * used for nothing, every value only the library chooses filled in. Each tier's use, the recorded tiers, each one's supply, the served tier and each sound
- * tier are chosen here alone, once for the camera's life, the served tier before the sound tier it decides under a shared source. A rule that keeps the
- * entries coherent throws a `TypeError` naming its member, and a minimum of the specification throws nothing here: its sentence is answered, read over the
- * built tier sets once every rule has passed, and the camera controller writes it as a debug event, or throws the first as a `TypeError` under `strict`,
- * once every refusal of its options has passed. Each entry is read as given and copied, never kept, and a later change to the plugin's objects reaches
- * nothing the camera built.
+ * carries its sound's source and its sound tier, its `motionZones` function, each recorded sensor with its recorded tiers, the supply of each and its
+ * served tier, and the tiers used for nothing, every value only the library chooses filled in. Each tier's use, the recorded tiers, each one's supply,
+ * each served tier and each sound tier are chosen here alone, once for the camera's life, a sensor's served tier before the sound tier it decides under a
+ * shared source. A rule that keeps the entries coherent throws a `TypeError` naming its member, and a minimum of the specification throws nothing here:
+ * its sentence is answered, read over the built tier sets once every rule has passed, and the camera controller writes it as a debug event, or throws the
+ * first as a `TypeError` under `strict`, once every refusal of its options has passed. Each entry is read as given and copied, never kept, and a later
+ * change to the plugin's objects reaches nothing the camera built.
  * @param sensors - The block's video sensors, in the plugin's order.
  * @param streaming - The block's multi-tier streaming, whose session bound is defaulted and validated here.
  * @param strict - Whether the camera was given strict, which each tier set carries, which means a running stream past twice its tier's peak raises a `stream-fault`
  * problem under it. Under it, the camera controller throws a specification minimum rather than writing a debug event.
- * @param recording - The block's recording option, which names the recorded sensor and its prebuffer, absent where the block gives none, and `false` for a
- * camera that records nothing, under which a tier whose use is `'record'` is used for nothing and every other tier is viewed alone.
- * @returns The configurations, the tier sets, the zones functions, the recorded tiers with their supply, absent for a camera that records nothing, the
- * session bound, the sentence of each minimum the configuration falls below and each tier used for nothing, each sensor in the plugin's order.
+ * @param recording - The block's recording option, which states the camera's prebuffer, absent where the block gives none, and `false` for a camera that
+ * records nothing, under which a tier whose use is `'record'` is used for nothing and every other tier is viewed alone.
+ * @returns The configurations, the tier sets, the zones functions, each recorded sensor with its tiers' supply, none for a camera that records nothing,
+ * the session bound, the sentence of each minimum the configuration falls below and each tier used for nothing, each sensor in the plugin's order.
  */
 export function validateVideoSensors(
   sensors: readonly CameraVideoSensor[],
@@ -1340,7 +1330,7 @@ export function validateVideoSensors(
   }
 
   const recorded = (recording === false)
-    ? undefined
+    ? []
     : recordedOf(built, recording)
   const configurations: SensorConfiguration[] = []
   const tierSets: SensorStreamTiers[] = []
@@ -1355,22 +1345,20 @@ export function validateVideoSensors(
     // source the served tier where the sensor holds it, which means a recording reads its picture and its sound from one stream, whether or not a viewer
     // is offered that tier. Otherwise the sound tier is the best tier a viewer is offered.
     const audioSource = sensor.audio.source ?? 'tier'
-    const recordedHere = sensorUUID === recorded?.sensorUUID
-    const soundTierId = (audioSource === 'shared') && recordedHere
-      ? recorded.served
+    const recordedHere = recorded.find(entry => entry.sensorUUID === sensorUUID)
+    const soundTierId = (audioSource === 'shared') && (recordedHere !== undefined)
+      ? recordedHere.served
       : bestStreamTier(videoStreamTiers.tiers)!.identifier
 
     // A capability for each tier a viewer is offered, and an encoding and a settled entry for each tier the camera uses, in the sensor's order.
     for (const tier of sensor.tiers) {
-      if ((recorded === undefined) && (tier.use === 'record')) {
+      if ((recording === false) && (tier.use === 'record')) {
         unused.push({ sensorUUID, tierId: tier.id })
         continue
       }
 
       const peakBitrate = tier.peakBitrate ?? defaultPeak(tier)
-      const prebuffer = recordedHere
-        ? recorded.prebuffers.get(tier.id)
-        : undefined
+      const prebuffer = recordedHere?.prebuffers.get(tier.id)
       const use = (prebuffer === undefined)
         ? 'view'
         : tier.use ?? 'both'
@@ -1398,7 +1386,7 @@ export function validateVideoSensors(
         quality: tier.quality,
         recordOnDemand: prebuffer === 0,
         sensorUUID,
-        sound: (tier.id === soundTierId) || ((audioSource === 'tier') && ((use !== 'record') || (recordedHere && (tier.id === recorded.served)))),
+        sound: (tier.id === soundTierId) || ((audioSource === 'tier') && ((use !== 'record') || (tier.id === recordedHere?.served))),
         use,
         width: tier.width,
       }))

@@ -1086,7 +1086,7 @@ export class Accessory extends EventEmitter {
    *
    * It serves a camera's controller alone, whatever the camera's form, a doorbell's among them, and a camera can become a doorbell and a doorbell a camera.
    * What stays is what a restart keeps: the pairing, every service the replacement still has with its instance IDs, the user's settings, the motion zones
-   * and what a hub provisioned the camera with to upload its clips. What ends is what a restart ends: every open view, the open recording, every clip
+   * and what a hub provisioned the camera with to upload its clips. What ends is what a restart ends: every open view, each open recording, every clip
    * still uploading, every hub data stream connection, a snapshot in progress and every tier's stream, each told to the running camera's listeners within
    * the call, and the running camera then removes every listener of its own. The replacement's listeners hear the restored values with the reason
    * `restore`, and the replacement starts the streams HAP-NodeJS keeps running within the call, which is why a plugin attaches the replacement's

@@ -24,8 +24,12 @@ export const SERVED_RECORDING_GRACE = 15 * 1000
  */
 export const SERVED_RECORDINGS_CEILING = 100 * 1000 * 1000
 
+// The NTP units of a second's fraction, 32 bits, and the units a millisecond's fraction is read in: an NTP time times 1000 holds, in its low 32 bits,
+// the part of the time below a millisecond.
+const FRACTION = 1n << 32n
+
 /**
- * What a camera's served recordings raise their problem through: the camera's reporter, and the sensor the problem names.
+ * What a camera's served recordings are made with: the camera's reporter, and the sensors whose recordings they serve.
  */
 export interface ServedRecordingsOptions {
   /**
@@ -33,9 +37,10 @@ export interface ServedRecordingsOptions {
    */
   readonly reporter: CameraReporter
   /**
-   * The camera's recorded sensor, in lowercase: the sensor its camera buffer records.
+   * The camera's recorded sensors, each in lowercase, in the sensors' order: each sensor its camera buffer records, which gives each its recordings'
+   * offset by its place.
    */
-  readonly sensorUUID: string
+  readonly sensors: readonly string[]
 }
 
 /**
@@ -328,6 +333,16 @@ export class ServedReader implements AsyncIterable<ServedFragment>, Disposable {
  * nothing.
  */
 export class ServedRecording {
+  /**
+   * The recorded sensor whose stream the recording serves, in lowercase.
+   */
+  readonly sensorUUID: string
+
+  /**
+   * What the recording's stamps add below a millisecond, in NTP units, which its sensor's place among the camera's recorded sensors gives.
+   */
+  readonly offset: bigint
+
   private readonly feed: ServedRecordings
 
   private servedRun?: ServedRun
@@ -367,8 +382,10 @@ export class ServedRecording {
 
   private grace?: ReturnType<typeof setTimeout>
 
-  constructor(feed: ServedRecordings) {
+  constructor(feed: ServedRecordings, sensorUUID: string, offset: bigint) {
     this.feed = feed
+    this.offset = offset
+    this.sensorUUID = sensorUUID
   }
 
   /**
@@ -1053,17 +1070,23 @@ export class ServedRecording {
 }
 
 /**
- * The recordings one camera's recording stream served, kept for its clips: one begun at each stream's start, each kept while its stream runs or a reader
- * reads it and for {@link SERVED_RECORDING_GRACE} after its stream has ended and no reader reads it. A Start and a verdict find their fragment across
- * every recording kept, newest first. While the feed does not hold, which it does not until the camera is provisioned for uploads, a recording keeps no
- * fragment's bytes but those a reader needs.
+ * The recordings one camera's recording streams served, kept for its clips: one begun at each stream's start, each of the sensor its stream records, and
+ * each kept while its stream runs or a reader reads it and for {@link SERVED_RECORDING_GRACE} after its stream has ended and no reader reads it. While
+ * the feed does not hold, which it does not until the camera is provisioned for uploads, a recording keeps no fragment's bytes but those a reader needs.
+ *
+ * A hub's verdicts and upload commands name a time and no sensor. Each recording's stamps add its sensor's offset below a millisecond: 0 for the first
+ * recorded sensor and, for each later one, its place in the list times a millisecond over the number recorded, in NTP units rounded down. A recording's
+ * first stamp is a whole millisecond before the offset and a hub steps from it by whole milliseconds, which means every time a hub names keeps its
+ * recording's offset, whatever its fragments' lengths. A time is the sensor's whose offset lies nearest the part of the time below a millisecond, read
+ * round the millisecond, since a hub's rounding can put a time a few nanoseconds before its stamp. A Start and a verdict find their fragment across that
+ * sensor's recordings kept, newest first, and a camera of one sensor reads every time as its sensor's.
  *
  * The bytes every recording holds stay at or under {@link SERVED_RECORDINGS_CEILING}, read again at each reading of a recording's release rule and at each
  * drop. Past it the oldest bytes held go, the oldest recording's lowest fragment first, whoever needs them, and the episode raises one `store-full`
- * problem. The episode ends at a reading that releases nothing once the bytes the release rules keep, those the ceiling released among them, stand at or
- * under the ceiling again, which is why a store the rules keep full is told of once however many fragments it releases. A clip holds no fragment's bytes
- * but those of the one object each of its tracks has in flight, which is why a release frees what it takes and the ceiling bounds the served video a
- * camera holds. Under the ceiling every release is the rule's.
+ * problem, naming the sensor of the recording that gave up its bytes first. The episode ends at a reading that releases nothing once the bytes the
+ * release rules keep, those the ceiling released among them, stand at or under the ceiling again, which is why a store the rules keep full is told of
+ * once however many fragments it releases. A clip holds no fragment's bytes but those of the one object each of its tracks has in flight, which is why a
+ * release frees what it takes and the ceiling bounds the served video a camera holds. Under the ceiling every release is the rule's.
  */
 export class ServedRecordings implements Disposable {
   // Every recording kept, oldest first.
@@ -1084,13 +1107,22 @@ export class ServedRecordings implements Disposable {
   // Whether an episode past the ceiling is open, its problem raised.
   private full = false
 
+  // Each recorded sensor's offset, by its UUID in lowercase, in the sensors' order.
+  private readonly offsets: ReadonlyMap<string, bigint>
+
   /**
    * Makes a camera's served recordings.
-   * @param options - The camera's reporter and the sensor the problem names.
+   * @param options - The camera's reporter and its recorded sensors.
    */
   constructor(options: ServedRecordingsOptions) {
+    const { reporter, sensors } = options
+
     this.options = options
-    this.debug = options.reporter.writer(SERVED_RECORDING_DEBUG)
+    this.debug = reporter.writer(SERVED_RECORDING_DEBUG)
+    this.offsets = new Map(sensors.map((sensorUUID, index) => [
+      sensorUUID,
+      (BigInt(index) * FRACTION) / (1000n * BigInt(sensors.length)),
+    ]))
   }
 
   /**
@@ -1114,10 +1146,11 @@ export class ServedRecordings implements Disposable {
 
   /**
    * Begins the recording of one recording stream.
-   * @returns The recording, which the stream adds each written packet to and ends at its close.
+   * @param sensorUUID - The recorded sensor the stream records, in lowercase.
+   * @returns The recording, which the stream adds each written packet to and ends at its close, carrying the offset its stamps add.
    */
-  begin(): ServedRecording {
-    const recording = new ServedRecording(this)
+  begin(sensorUUID: string): ServedRecording {
+    const recording = new ServedRecording(this, sensorUUID, this.offsets.get(sensorUUID)!)
 
     this.recordings.push(recording)
 
@@ -1125,14 +1158,41 @@ export class ServedRecordings implements Disposable {
   }
 
   /**
-   * Finds a fragment by a place across every recording kept, newest first.
+   * The recorded sensor a hub's time names: the one whose offset lies nearest the part of the time below a millisecond, read round the millisecond, the
+   * earlier in the sensors' order where two lie as near.
+   * @param place - An NTP time on the hub's timeline.
+   * @returns The sensor, in lowercase.
+   */
+  sensorAt(place: bigint): string {
+    const below = (BigInt.asUintN(64, place) * 1000n) % FRACTION
+    let nearest: { readonly apart: bigint, readonly sensorUUID: string } | undefined
+
+    for (const [sensorUUID, offset] of this.offsets) {
+      const after = (below - (offset * 1000n) + FRACTION) % FRACTION
+      const apart = (after * 2n > FRACTION)
+        ? FRACTION - after
+        : after
+
+      if ((nearest === undefined) || (apart < nearest.apart)) {
+        nearest = { apart, sensorUUID }
+      }
+    }
+
+    return nearest!.sensorUUID
+  }
+
+  /**
+   * Finds a fragment by a place across every recording of a sensor kept, newest first.
    * @param place - An NTP time on the hub's timeline.
    * @param edge - Whether the place names a fragment's start or its end.
-   * @returns The fragment and its recording, or `undefined` when no recording holds a boundary within reach.
+   * @param sensorUUID - The sensor whose recordings are read, in lowercase, the one the place names by default.
+   * @returns The fragment and its recording, or `undefined` when no recording of the sensor holds a boundary within reach.
    */
-  fragmentAt(place: bigint, edge: 'start' | 'end'): { fragment: ServedFragment, recording: ServedRecording } | undefined {
+  fragmentAt(place: bigint, edge: 'start' | 'end', sensorUUID = this.sensorAt(place)): { fragment: ServedFragment, recording: ServedRecording } | undefined {
     for (const recording of this.recordings.toReversed()) {
-      const fragment = recording.fragmentAt(place, edge)
+      const fragment = (recording.sensorUUID === sensorUUID)
+        ? recording.fragmentAt(place, edge)
+        : undefined
 
       if (fragment !== undefined) {
         return { fragment, recording }
@@ -1143,7 +1203,7 @@ export class ServedRecordings implements Disposable {
   }
 
   /**
-   * Records a hub's verdict on the newest recording holding a fragment that starts within reach of its place.
+   * Records a hub's verdict on the newest recording of the sensor its place names holding a fragment that starts within reach of the place.
    * @param place - The verdict's place on the hub's timeline.
    * @param record - Whether the verdict reads Should Record.
    * @returns The recording and the index of the fragment the verdict names, or `undefined` when no recording holds a fragment start within reach.
@@ -1202,18 +1262,18 @@ export class ServedRecordings implements Disposable {
    * reading that releases nothing once the bytes the release rules keep stand at or under the ceiling.
    */
   bound(): void {
-    let released = false
+    let first: ServedRecording | undefined
 
     for (const recording of this.recordings) {
       while (this.octets > SERVED_RECORDINGS_CEILING && recording.releaseOldest()) {
-        released = true
+        first ??= recording
       }
     }
 
-    if (released) {
+    if (first !== undefined) {
       if (!this.full) {
         this.full = true
-        this.raise()
+        this.raise(first.sensorUUID)
       }
 
       return
@@ -1228,9 +1288,9 @@ export class ServedRecordings implements Disposable {
     this.clear()
   }
 
-  // Raises the problem of an episode past the ceiling, naming the camera's recorded sensor.
-  private raise(): void {
-    const { reporter, sensorUUID } = this.options
+  // Raises the problem of an episode past the ceiling, naming the sensor of the recording that gave up its bytes first.
+  private raise(sensorUUID: string): void {
+    const { reporter } = this.options
 
     reporter.problem({
       kind: 'store-full',

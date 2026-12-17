@@ -114,7 +114,7 @@ export type CameraProblem = {
    */
   readonly kind: 'store-full'
   /**
-   * The video sensor the camera records, in lowercase.
+   * The video sensor of the recording that gave up its bytes first, in lowercase.
    */
   readonly sensorUUID: string
 } | {
@@ -192,8 +192,8 @@ export type CameraProblem = {
  *   one.
  * - `segment-over-cap`: the stretch from one keyframe to the next alone reached the cap on an uploaded segment, and the segment left as it stood, naming
  *   the tier whose segment it is.
- * - `store-full`: the camera's served recordings passed their ceiling of 100 MB and released their oldest bytes, whoever needed them, naming the recorded
- *   sensor.
+ * - `store-full`: the camera's served recordings passed their ceiling of 100 MB and released their oldest bytes, whoever needed them, naming the sensor
+ *   of the recording that gave up its bytes first.
  * - `recording-declined`: a hub's recording was declined by a camera whose served tier is buffered, that tier's camera buffer not being ready to
  *   serve it, naming that tier, its `cause` naming why: `buffer-filling` while the buffer does not yet hold the prebuffer, or `undecodable-keyframe` for a
  *   stream that carries a keyframe without its parameter sets.

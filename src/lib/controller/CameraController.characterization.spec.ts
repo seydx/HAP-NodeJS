@@ -530,11 +530,11 @@ describe('camera controller characterization', () => {
         streamId: 2,
       }
       // @ts-expect-error: private access
-      recording.recordingStream = busy
+      recording.recordingStreams.set(undefined, busy)
       expect(openRecording(camera)).toHaveBeenLastCalledWith(...refusal(HDSProtocolSpecificErrorReason.BUSY))
 
       // @ts-expect-error: private access
-      recording.recordingStream = undefined
+      recording.recordingStreams.delete(undefined)
       expect(openRecording(camera)).toHaveBeenLastCalledWith(...refusal(HDSProtocolSpecificErrorReason.INVALID_CONFIGURATION))
     })
   })
@@ -674,7 +674,7 @@ describe('camera controller characterization', () => {
       const close = vi.fn()
       const stream = { close }
       // @ts-expect-error: private access
-      recording.recordingStream = stream
+      recording.recordingStreams.set(undefined, stream)
       const statusActive = vi.fn()
       camera.motionService!.getCharacteristic(Characteristic.StatusActive).on(CharacteristicEventTypes.CHANGE, statusActive)
 
@@ -1816,7 +1816,7 @@ describe('camera controller characterization', () => {
         ['[HDS test] Encountered unexpected error for recording stream 1: undefined'],
       ])
       // @ts-expect-error: private access
-      expect(camera.recordingManagement!.recordingStream).toBeUndefined()
+      expect(camera.recordingManagement!.recordingStreams.size).toBe(0)
     })
 
     it('logs a delegate that rejects when the hub acknowledges a recording and frees the camera for the next', async () => {
@@ -1838,7 +1838,7 @@ describe('camera controller characterization', () => {
         ],
       ])
       // @ts-expect-error: private access
-      expect(camera.recordingManagement!.recordingStream).toBeUndefined()
+      expect(camera.recordingManagement!.recordingStreams.size).toBe(0)
     })
 
     it('logs a delegate that rejects after it answers a snapshot request and keeps the answer', async () => {

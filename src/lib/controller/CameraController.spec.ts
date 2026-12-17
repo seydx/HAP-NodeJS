@@ -2159,7 +2159,7 @@ describe('CameraController', () => {
       expect(events).toEqual([])
       expect(problems).toEqual([])
       // @ts-expect-error: private access
-      expect([silent.bufferRecorder, silent.servedRecordings, silent.cmafRecordingManagement]).toEqual([undefined, undefined, undefined])
+      expect([silent.bufferRecorders.size, silent.servedRecordings, silent.cmafRecordingManagement]).toEqual([0, undefined, undefined])
     })
 
     it('throws a TypeError for a top-level recording of false beside the block, as for any top-level recording', () => {
@@ -2565,7 +2565,7 @@ describe('CameraController', () => {
       })).toThrow(new TypeError('A camera with the camera capabilities block states its recording in the block and takes no top-level recording option.'))
     })
 
-    it('records every tier of the block\'s first sensor in that sensor\'s order where its option names none, served from its best, and throws nothing for '
+    it('records every tier of the block\'s first sensor in that sensor\'s order where the second is viewed alone, served from its best, and throws nothing for '
       + 'a block with no recording option', () => {
       const options = bufferCamera().options
       const { cameraCapabilities: block } = options
@@ -2588,26 +2588,27 @@ describe('CameraController', () => {
         cameraCapabilities: { ...block, recording: undefined },
       })).not.toThrow()
       // @ts-expect-error: private access
-      expect(reordered.bufferRecording).toEqual({
-        prebuffer: 5000,
-        prebuffers: new Map([
-          [3, 5000],
-          [2, 5000],
-          [1, 5000],
-        ]),
-        sensorUUID: SENSOR_UUID,
-        served: 1,
-        tierIds: [3, 2, 1],
-      })
+      expect(reordered.bufferRecording.sensors).toEqual([
+        {
+          prebuffer: 5000,
+          prebuffers: new Map([
+            [3, 5000],
+            [2, 5000],
+            [1, 5000],
+          ]),
+          sensorUUID: SENSOR_UUID,
+          served: 1,
+          tierIds: [3, 2, 1],
+        },
+      ])
     })
 
-    it('records the sensor its recording option names, the second sensor named in uppercase, and of its tiers the tier 2 alone, every other viewed alone, '
+    it('records the second sensor alone where every tier of the first is viewed alone, and of its tiers the tier 2 alone, every other viewed alone, '
       + 'holding that tier while recording is allowed and settling the use \'both\' on that tier\'s entry alone', async () => {
-      const { delegate, options } = bufferCamera({
-        sensorUUID: SECOND_VIDEO_SENSOR.uuid.toUpperCase(),
-      })
-      const [, secondSensor] = options.cameraCapabilities.videoSensors
+      const { delegate, options } = bufferCamera()
+      const [firstSensor, secondSensor] = options.cameraCapabilities.videoSensors
 
+      firstSensor.tiers = recordingUses([])
       secondSensor.tiers = recordingUses([2])
 
       const named = camera(options)
@@ -2620,15 +2621,17 @@ describe('CameraController', () => {
       await settle()
 
       // @ts-expect-error: private access
-      expect(named.bufferRecording).toEqual({
-        prebuffer: 5000,
-        prebuffers: new Map([
-          [2, 5000],
-        ]),
-        sensorUUID: second,
-        served: 2,
-        tierIds: [2],
-      })
+      expect(named.bufferRecording.sensors).toEqual([
+        {
+          prebuffer: 5000,
+          prebuffers: new Map([
+            [2, 5000],
+          ]),
+          sensorUUID: second,
+          served: 2,
+          tierIds: [2],
+        },
+      ])
       expect(streamsOf(delegate).map(({ tier }) => [tier.sensorUUID, tier.id])).toEqual([
         [
           second,
@@ -2646,9 +2649,9 @@ describe('CameraController', () => {
       ])
     })
 
-    it('records the first sensor\'s one tier whose use is not \'view\' where the option names no sensor, and every tier of the sensor it names by '
-      + 'sensorUUID alone where none states a use, that sensor\'s tiers stated smallest first, served from its best', () => {
-      const { options } = bufferCamera({ sensorUUID: SECOND_VIDEO_SENSOR.uuid })
+    it('records the first sensor\'s one tier whose use is not \'view\' where the second is viewed alone, and every tier of the second sensor where none '
+      + 'states a use and the first is viewed alone, that sensor\'s tiers stated smallest first, served from its best', () => {
+      const { options } = bufferCamera()
       const block = options.cameraCapabilities
       const reordered = camera({
         ...options,
@@ -2656,36 +2659,43 @@ describe('CameraController', () => {
           ...block,
           videoSensors: block.videoSensors.map((sensor, index) => index === 1
             ? {
-                ...sensor,
-                tiers: [...sensor.tiers].reverse(),
+                ...SECOND_VIDEO_SENSOR,
+                tiers: [...SECOND_VIDEO_SENSOR.tiers].reverse(),
               }
-            : sensor),
+            : {
+                ...sensor,
+                tiers: recordingUses([]),
+              }),
         },
       })
       const named = camera(recordingCamera([3]).options)
 
       // @ts-expect-error: private access
-      expect(named.bufferRecording).toEqual({
-        prebuffer: 5000,
-        prebuffers: new Map([
-          [3, 5000],
-        ]),
-        sensorUUID: SENSOR_UUID,
-        served: 3,
-        tierIds: [3],
-      })
+      expect(named.bufferRecording.sensors).toEqual([
+        {
+          prebuffer: 5000,
+          prebuffers: new Map([
+            [3, 5000],
+          ]),
+          sensorUUID: SENSOR_UUID,
+          served: 3,
+          tierIds: [3],
+        },
+      ])
       // @ts-expect-error: private access
-      expect(reordered.bufferRecording).toEqual({
-        prebuffer: 5000,
-        prebuffers: new Map([
-          [3, 5000],
-          [2, 5000],
-          [1, 5000],
-        ]),
-        sensorUUID: SECOND_VIDEO_SENSOR.uuid.toLowerCase(),
-        served: 1,
-        tierIds: [3, 2, 1],
-      })
+      expect(reordered.bufferRecording.sensors).toEqual([
+        {
+          prebuffer: 5000,
+          prebuffers: new Map([
+            [3, 5000],
+            [2, 5000],
+            [1, 5000],
+          ]),
+          sensorUUID: SECOND_VIDEO_SENSOR.uuid.toLowerCase(),
+          served: 1,
+          tierIds: [3, 2, 1],
+        },
+      ])
     })
 
     it('settles a camera that states no prebuffer, an empty option, false or 0 as one on demand, every tier it records at a prebuffer of 0, true as one that '
@@ -2699,7 +2709,7 @@ describe('CameraController', () => {
         })
 
         // @ts-expect-error: private access
-        return made.bufferRecording
+        return made.bufferRecording.sensors[0]
       }
       const supply = (prebuffer: number): unknown => ({
         prebuffer,
@@ -2744,7 +2754,7 @@ describe('CameraController', () => {
 
         const made = camera(options)
         // @ts-expect-error: private access
-        const { prebuffers }: { prebuffers: ReadonlyMap<number, number> } = made.bufferRecording
+        const { prebuffers }: { prebuffers: ReadonlyMap<number, number> } = made.bufferRecording.sensors[0]
 
         return [...prebuffers]
       }
@@ -2778,9 +2788,18 @@ describe('CameraController', () => {
       ])
     })
 
-    it('throws a TypeError naming the rule for a recording option that is not an object, a sensor the block does not list, a use of \'both\' or \'record\' '
-      + 'on a sensor it does not record, a recorded sensor whose every tier\'s use is \'view\' and two recorded tiers of one quality, a tier no viewer is '
-      + 'offered among them', () => {
+    it('takes no sensorUUID in its recording option, which the types refuse, every sensor with a tier to record being recorded', () => {
+      const recording: CameraBufferRecordingOptions = {
+        prebuffer: true,
+        // @ts-expect-error The types refuse a recorded sensor, since each tier's use decides which sensors the camera records.
+        sensorUUID: SECOND_VIDEO_SENSOR.uuid,
+      }
+
+      expect(Object.keys(recording)).toEqual(['prebuffer', 'sensorUUID'])
+    })
+
+    it('throws a TypeError naming the rule for a recording option that is not an object, a camera that records whose every tier on every sensor has the use '
+      + '\'view\', naming the sensor of a camera of one, and two recorded tiers of one quality within one sensor, a tier no viewer is offered among them', () => {
       // The fixture's first sensor with its Medium tier restated as a second High tier.
       const twoHigh = (recording?: CameraBufferRecordingOptions): CameraControllerOptions => {
         const { options } = bufferCamera(recording)
@@ -2814,39 +2833,29 @@ describe('CameraController', () => {
 
         return options
       }
-      const second = SECOND_VIDEO_SENSOR.uuid.toLowerCase()
       const refusals: [unknown, string][] = [
         [null, 'The recording option of the camera capabilities block is not an object.'],
         [5000, 'The recording option of the camera capabilities block is not an object.'],
-        [
-          { sensorUUID: 'E3000003-0000-4000-8000-000000000003' },
-          'The recording option of the camera capabilities block names the video sensor "e3000003-0000-4000-8000-000000000003", which the block does not list.',
-        ],
-        [
-          { sensorUUID: 7 },
-          'The recording option of the camera capabilities block names the video sensor "7", which the block does not list.',
-        ],
       ]
 
       for (const [recording, sentence] of refusals) {
         expect(() => new CameraController(bufferCamera(recording as CameraBufferRecordingOptions).options)).toThrow(new TypeError(sentence))
       }
 
-      expect(() => new CameraController(usedAs(undefined, [
-        ...SECOND_VIDEO_SENSOR.tiers,
-        recordedAlone(),
-      ]))).toThrow(new TypeError(`The tier 4 of the video sensor "${second}" has the use 'record', but the camera records the video sensor `
-        + `"${SENSOR_UUID}", and a tier of any other sensor is viewed alone.`))
-      expect(() => new CameraController(usedAs(undefined, [
-        ...SECOND_VIDEO_SENSOR.tiers,
+      // The fixture's camera of its first sensor alone, every tier of it viewed alone.
+      const { options: alone } = bufferCamera()
+
+      alone.cameraCapabilities.videoSensors = [
         {
-          ...recordedAlone(),
-          use: 'both',
+          ...FIRST_VIDEO_SENSOR,
+          tiers: recordingUses([]),
         },
-      ]))).toThrow(new TypeError(`The tier 4 of the video sensor "${second}" has the use 'both', but the camera records the video sensor `
-        + `"${SENSOR_UUID}", and a tier of any other sensor is viewed alone.`))
-      expect(() => new CameraController(usedAs(recordingUses([])))).toThrow(new TypeError(`The video sensor "${SENSOR_UUID}", which the camera records, gives every `
-        + 'tier the use \'view\', but the camera records at least one: give a tier the use \'both\' or \'record\', or give the recording option as false.'))
+      ]
+
+      expect(() => new CameraController(alone)).toThrow(new TypeError(`The video sensor "${SENSOR_UUID}", which the camera records, gives every tier the use `
+        + '\'view\', but the camera records at least one: give a tier the use \'both\' or \'record\', or give the recording option as false.'))
+      expect(() => new CameraController(usedAs(recordingUses([])))).toThrow(new TypeError('Every tier of every video sensor has the use \'view\', but a camera '
+        + 'that records records at least one: give a tier the use \'both\' or \'record\', or give the recording option as false.'))
       expect(() => new CameraController(twoHigh())).toThrow(new TypeError(`The video sensor "${SENSOR_UUID}" records the tiers 1 and 2, which share the quality `
         + 'CameraVideoQuality.HIGH, but a camera records no two tiers of one quality: give the use \'view\' to a tier it need not record, or drop one.'))
       expect(() => new CameraController(usedAs([
@@ -2861,7 +2870,7 @@ describe('CameraController', () => {
     })
 
     it('throws the first refusal of the block in its order: each tier\'s own in the sensor\'s order, its use among them, then its sensor\'s, then the '
-      + 'recording option\'s shape, its sensor, its prebuffer and each tier\'s use, each before the block\'s snapshot function and its shouldRecord after it', () => {
+      + 'recording option\'s shape, its prebuffer and each tier\'s use, each before the block\'s snapshot function and its shouldRecord after it', () => {
       // The fixture's first tier as an untyped caller can state it, its encoding with the members given.
       const untyped = (members: Record<string, unknown>): CameraVideoTier => ({
         ...FIRST_VIDEO_SENSOR.tiers[0],
@@ -2892,7 +2901,6 @@ describe('CameraController', () => {
       const prebuffer = new TypeError('The prebuffer of the camera capabilities block\'s recording option, -1, is neither a boolean nor a whole number of '
         + 'milliseconds from 0 to 30000.')
       const snapshot = new TypeError('The camera capabilities block has no snapshot function, which answers every snapshot a hub asks for.')
-      const second = SECOND_VIDEO_SENSOR.uuid.toLowerCase()
       const [, ...rest] = FIRST_VIDEO_SENSOR.tiers
       // Each step states the faults of the one before it but the first, which the step before it refused.
       const steps: [() => CameraController, TypeError][] = [
@@ -2976,41 +2984,17 @@ describe('CameraController', () => {
             + 'least one.'),
         ],
         [
-          construct({ prebuffer: -1, sensorUUID: 'E3000003-0000-4000-8000-000000000003' }, {
-            second: [
-              ...SECOND_VIDEO_SENSOR.tiers,
-              recordedAlone(),
-            ],
-          }),
-          new TypeError('The recording option of the camera capabilities block names the video sensor "e3000003-0000-4000-8000-000000000003", which the '
-            + 'block does not list.'),
-        ],
-        [
           construct({ prebuffer: -1 }, {
-            second: [
-              ...SECOND_VIDEO_SENSOR.tiers,
-              recordedAlone(),
-            ],
+            first: recordingUses([]),
           }),
           prebuffer,
         ],
         [
           construct({ prebuffer: true }, {
             first: recordingUses([]),
-            second: [
-              ...SECOND_VIDEO_SENSOR.tiers,
-              recordedAlone(),
-            ],
           }),
-          new TypeError(`The tier 4 of the video sensor "${second}" has the use 'record', but the camera records the video sensor "${SENSOR_UUID}", and a tier of `
-            + 'any other sensor is viewed alone.'),
-        ],
-        [
-          construct({ prebuffer: true }, {
-            first: recordingUses([]),
-          }),
-          new TypeError(`The video sensor "${SENSOR_UUID}", which the camera records, gives every tier the use 'view', but the camera records at least one: give a `
-            + 'tier the use \'both\' or \'record\', or give the recording option as false.'),
+          new TypeError('Every tier of every video sensor has the use \'view\', but a camera that records records at least one: give a tier the use '
+            + '\'both\' or \'record\', or give the recording option as false.'),
         ],
         [
           construct({ prebuffer: true }, {
@@ -4292,8 +4276,7 @@ describe('CameraController', () => {
       frames(served, 0, 45, { octets: 50000 })
       await vi.advanceTimersByTimeAsync(1500)
 
-      // @ts-expect-error: private access
-      const admission = (strict.bufferRecorder as BufferRecorder).admit(1) as Extract<RecordingAdmission, { admitted: true }>
+      const admission = (strict.recordingManagement!.delegate as BufferRecorder).admit(1) as Extract<RecordingAdmission, { admitted: true }>
       const packets: unknown[] = []
 
       // The camera's removal after the row cancels the recording, which ends its packets with the hub's protocol error, and the row reads none of it.
@@ -4480,8 +4463,7 @@ describe('CameraController', () => {
           delegate,
           ends,
           made,
-          // @ts-expect-error: private access
-          recorder: made.bufferRecorder as BufferRecorder,
+          recorder: made.recordingManagement!.delegate as BufferRecorder,
           streaming: (enabled) => {
             operatingMode.updateCharacteristic(Characteristic.StreamingEnabled, enabled)
           },
@@ -5068,7 +5050,7 @@ describe('CameraController', () => {
           alerts.filter(({ kind }) => kind === 'recording-declined'),
           ends.map(({ outcome, segments }) => [outcome, segments]),
           // @ts-expect-error: private access
-          (made.cmafRecordingManagement as CMAFRecordingManagement).clipContext.targetDuration,
+          (made.cmafRecordingManagement as CMAFRecordingManagement).clipContext.recorded.get(SENSOR_UUID).targetDuration,
         ]).toEqual([
           [],
           [
@@ -5257,7 +5239,7 @@ describe('CameraController', () => {
         first.configureController(made)
 
         // @ts-expect-error: private access
-        const held: CameraReporter = made.bufferRecorder.options.reporter
+        const held: CameraReporter = (made.recordingManagement!.delegate as BufferRecorder).options.reporter
 
         first.removeController(made)
         raise(held, 'removal')

@@ -532,9 +532,9 @@ describe('mp4Writer', () => {
     const writer = new ProducerReferenceTimeWriter()
     const recordings = new ServedRecordings({
       reporter: detachedReporter(),
-      sensorUUID: 'a1b2c3d4-0000-4000-8000-00000000000a',
+      sensors: ['a1b2c3d4-0000-4000-8000-00000000000a'],
     })
-    const recording = recordings.begin()
+    const recording = recordings.begin('a1b2c3d4-0000-4000-8000-00000000000a')
     const initialization = writer.writePacket(writeInitializationSegment({ audio: STREAM.audio, video: STREAM.video! }), 0)
     const fragment = writer.writePacket(segment, 1000)
 

@@ -127,6 +127,9 @@ const ENDED_TAIL = 60 * 1000
 // before the fragment that would end past it and carries the recording on in the next clip.
 const CLIP_SPAN_LIMIT = 300n << 32n
 
+// The NTP units of a millisecond, a second's 2^32 over 1000, which reads a span of the hub's timeline in milliseconds.
+const NTP_MILLISECOND = 2 ** 32 / 1000
+
 // A hub clears a part of the package by writing no bytes to its characteristic.
 const CLEAR = Symbol('clear')
 
@@ -167,26 +170,32 @@ export interface CMAFRecordingManagementOptions {
    */
   policy: OperatingModePolicy
   /**
-   * The tiers the camera records as the options boundary settled them, which name each clip's video tracks and state their figures: the served tier, whose
-   * track is a clip's first; each recorded tier by its identifier, with its quality, which names its track, and its stated average and peak bit rates in
-   * bits per second, which its stream line states; and the stated bit rate of the recorded sensor's sound in bits per second, which each stream line of a
-   * clip with sound adds for its average and its peak alike, since a sensor states no peak for its sound.
+   * Each sensor the camera records, by its UUID in lowercase, with its tiers as the options boundary settled them, which a clip of a recording of that
+   * sensor takes: the served tier, whose track is a clip's first; each recorded tier by its identifier, with its quality, which names its track, and its
+   * stated average and peak bit rates in bits per second, which its stream line states; the stated bit rate of the sensor's sound in bits per second,
+   * which each stream line of a clip with sound adds for its average and its peak alike, since a sensor states no peak for its sound; the longest segment
+   * the sensor's recording can cut, in whole seconds, which each clip's media playlist states as its target duration in its opening form and its closing
+   * form alike; and, on a camera of more than one video sensor, the sensor's UUID, which each clip's multivariant playlist names, because the Home app on
+   * iOS 27.3 shows "No Recording" for such a camera's clip that names none. A camera of one sensor gives none, and its clips name no sensor.
    */
-  recorded: {
-    readonly served: number
-    readonly sound: number
-    readonly tiers: ReadonlyMap<number, { readonly average: number, readonly peak: number, readonly quality: CameraVideoQuality }>
-  }
+  recorded: ReadonlyMap<string, RecordedClipSensor>
   /**
    * The camera's reporter, through which a clip's failed upload, a clip refused for want of an upload credential, a publishing point or a usable Camera
    * Key, and a failed write of the camera's recording provisioning record are the camera's problems.
    */
   reporter: CameraReporter
-  /**
-   * The longest segment the camera's recording can cut, in whole seconds, which each clip's media playlist states as its target duration in its opening
-   * form and its closing form alike.
-   */
-  targetDuration: number
+}
+
+/**
+ * A recorded sensor's tiers, sound, target duration and name, as each clip of a recording of that sensor takes them.
+ * @private
+ */
+export interface RecordedClipSensor {
+  readonly sensorUUID?: string
+  readonly served: number
+  readonly sound: number
+  readonly targetDuration: number
+  readonly tiers: ReadonlyMap<number, { readonly average: number, readonly peak: number, readonly quality: CameraVideoQuality }>
 }
 
 // The identity a context names, which the management holds the package of.
@@ -257,8 +266,8 @@ interface CarriedOn {
 
 // What a clip asks of its management: the next clip number, answered once it is saved as the mark, the next clip where it cuts its recording, an event
 // queued, its end reported, the failure that ended its upload reported as the camera's problem, the camera's reporter, which its ingest session reports
-// through, with its debug events on the management's debug name, the recorded tiers that name its video tracks and state their figures, and the target
-// duration its media playlist states in its opening and its closing form.
+// through, with its debug events on the management's debug name, and each recorded sensor, whose tiers name the video tracks of a clip of its recording
+// and state their figures, with the target duration its media playlist states in its opening and its closing form and the sensor it names.
 interface ClipContext {
   readonly allocate: () => Promise<bigint>
   readonly cut: (clip: ClipSession, next: CarriedOn) => void
@@ -268,7 +277,6 @@ interface ClipContext {
   readonly fail: (failure: string) => void
   readonly recorded: CMAFRecordingManagementOptions['recorded']
   readonly reporter: CameraReporter
-  readonly targetDuration: number
 }
 
 // One track's segment of a fragment as its lane takes it: the parts it is sent as, read from the bytes as they stand then, and its duration in seconds.
@@ -349,7 +357,7 @@ interface ClipTrackState {
  * and states its tier's bit rates, and the audio track the sound's. A level whose run is not open then is never waited for, and one open with no segment
  * closed yet is listed all the same, which is why every clip after a cut carries each level open at its multivariant playlist.
  */
-function trackListOf({ recording, run, tracks }: ReadFragment, { served, sound, tiers }: ClipContext['recorded']): ClipTrackState[] {
+function trackListOf({ recording, run, tracks }: ReadFragment, { served, sound, tiers }: RecordedClipSensor): ClipTrackState[] {
   const picture = tracks.find(({ medium }) => medium === 'video')!
   const audio = tracks.find(({ medium }) => medium === 'audio')
   const levels = Array.from(recording.levels.values(), runs => runs.at(-1)!)
@@ -694,6 +702,12 @@ class ClipSession {
   // The place and the duration of the fragment the clip opened at, which its bound and the place a later Start may join it at are read from.
   readonly first: Pick<ServedFragment, 'duration' | 'place'>
 
+  // The recorded sensor whose recordings the clip reads, the one sensor every recording of its chain is of, and that sensor's tiers, sound, target duration
+  // and the name its playlist states.
+  readonly sensorUUID: string
+
+  private readonly sensor: RecordedClipSensor
+
   private readonly identity: ClipIdentity
 
   private readonly context: ClipContext
@@ -805,6 +819,8 @@ class ClipSession {
     this.context = context
     this.recording = recording
     this.readerStart = from
+    this.sensorUUID = recording.sensorUUID
+    this.sensor = context.recorded.get(recording.sensorUUID)!
 
     // The reader opens in the Start's own turn, before any object is sent, because until a reader holds it the fragment is kept only until the next verdict.
     this.reader = recording.read(from, this.controller.signal)
@@ -1264,8 +1280,8 @@ class ClipSession {
    * no keyframe yet and a level whose run had ended, among others. The clip never waits for such a level, and the event changes nothing the clip sends.
    */
   private tracksOf(read: ReadFragment): ClipTrackState[] {
-    const tracks = trackListOf(read, this.context.recorded)
-    const { served, tiers } = this.context.recorded
+    const tracks = trackListOf(read, this.sensor)
+    const { served, tiers } = this.sensor
     const listed = new Set(tracks.flatMap(({ source }) => (source.kind === 'level')
       ? [source.run.tierId]
       : []))
@@ -1486,7 +1502,7 @@ class ClipSession {
   }
 
   // The bytes, content type, headers and path of an object: each initialization segment and each media segment sealed under the clip's content key, each
-  // playlist naming that key, and the multivariant playlist stating the clip's start sealed under it.
+  // playlist naming that key, and the multivariant playlist stating the clip's start sealed under it and the sensor the clip names, where it names one.
   private payload(object: SentObject): { body: Uint8Array, contentType: string, headers?: Record<string, string>, path: string } {
     const { contentKey } = this.identity
 
@@ -1509,6 +1525,7 @@ class ClipSession {
                 },
             keyAttributes: keyAttributes(contentKey),
             sealedStart: sealStart(contentKey, wallClockOf(this.requested[0].fragment.place, Date.now())),
+            sensorUUID: this.sensor.sensorUUID,
             video: tracks.filter(({ medium }) => medium === 'video').map(track => ({
               ...track.figures,
               codecs: codecsOf([track.entry]),
@@ -1527,7 +1544,7 @@ class ClipSession {
         return {
           body: new TextEncoder().encode(openingMediaPlaylist({
             keyAttributes: keyAttributes(contentKey),
-            targetDuration: this.context.targetDuration,
+            targetDuration: this.sensor.targetDuration,
             track: object.track.name,
           })),
           contentType: CONTENT_TYPES.playlist,
@@ -1556,7 +1573,7 @@ class ClipSession {
           body: new TextEncoder().encode(closingMediaPlaylist({
             keyAttributes: keyAttributes(contentKey),
             segments: object.track.segments,
-            targetDuration: this.context.targetDuration,
+            targetDuration: this.sensor.targetDuration,
             track: object.track.name,
           })),
           contentType: CONTENT_TYPES.playlist,
@@ -1771,10 +1788,11 @@ class ClipChain {
   }
 }
 
-// Where a clip opens: the place a hub's Start names, found across every recording the feed keeps, with the chain it carries on where a resume past a
-// clip's bound opens it; or the fragment a cut names, for the chain it carries on.
+// Where a clip opens: the place a hub's Start names, found across the recordings the feed keeps of the sensor it names, its time's for a Start under a new
+// Session ID and its chain's for a resume, with the chain it carries on where a resume past a clip's bound opens it; or the fragment a cut names, for the
+// chain it carries on.
 type OpenAt
-  = | { readonly chain?: ClipChain, readonly kind: 'start', readonly start: bigint }
+  = | { readonly chain?: ClipChain, readonly kind: 'start', readonly sensorUUID: string, readonly start: bigint }
     | { readonly chain: ClipChain, readonly kind: 'cut', readonly next: NextOpen }
 
 // Why a clip does not open: the identity it was asked under not served or its chain not live, recording disallowed or the accessory unpublished, the
@@ -1954,7 +1972,6 @@ export class CMAFRecordingManagement {
       fail: failure => this.reporter.problem({ kind: 'upload-failed', level: 'warning', sentence: `A clip's upload failed. ${failure}` }),
       recorded: options.recorded,
       reporter: options.reporter,
-      targetDuration: options.targetDuration,
     }
     this.services = {
       buffer: services.buffer ?? new Service.CameraBufferManagement('', ''),
@@ -2183,8 +2200,11 @@ export class CMAFRecordingManagement {
     return { events: [] }
   }
 
-  // Hands the feed a hub's verdict on the fragment its Start names, holds each clip at a Should Not Record verdict on the fragment the feed found, and lets
-  // each clip read its window again.
+  /* Hands the feed a hub's verdict on the fragment its Start names, of the sensor its time names, holds each clip at a Should Not Record verdict on the
+   * fragment the feed found, and lets each clip read its window again. The debug event states how far the time stood from the start of the fragment the
+   * feed finds for it, in milliseconds, negative where the time stood before it, and states none where the feed finds none: its body is built only where
+   * the event has a listener, which is why the lookup runs for it alone.
+   */
   private async activityCommand({ activity, start }: BufferActivityCommandRequest): Promise<object> {
     const record = activity === BufferActivity.SHOULD_RECORD
 
@@ -2192,8 +2212,10 @@ export class CMAFRecordingManagement {
       const verdict = record
         ? 'Should Record'
         : 'Should Not Record'
+      const found = this.feed.fragmentAt(start, 'start')
 
       return {
+        ...(found && { apart: Number(distance(found.fragment.place, start)) / NTP_MILLISECOND }),
         sentence: `Buffer Activity Command judges the fragment at ${start} ${verdict}.`,
         start: String(start),
         verdict,
@@ -2257,7 +2279,9 @@ export class CMAFRecordingManagement {
     let clip: ClipSession
 
     if (chain === undefined) {
-      clip = this.join(sessionID, start) ?? await this.open({ kind: 'start', start }, (opened) => {
+      const sensorUUID = this.feed.sensorAt(start)
+
+      clip = this.join(sessionID, start, sensorUUID) ?? await this.open({ kind: 'start', sensorUUID, start }, (opened) => {
         this.name(this.attach(new ClipChain(), opened), sessionID, opened, start)
       })
     } else {
@@ -2310,14 +2334,15 @@ export class CMAFRecordingManagement {
       : { acts: true, clip: open }
   }
 
-  /* The clip a Start under a new Session ID joins: one the camera opened that is its chain's open clip, named by no Start, holding no stop and no kept
-   * stop place, whose window holds the Start's place, from half its first fragment before its first place to its first place plus the span limit, where
-   * the feed finds no fragment start at the place or finds one on the clip's own recording at or after its first fragment; the clip whose first place
-   * lies nearest the Start's takes it where several qualify. A Start that joins is answered that clip's Clip ID and queues no event, and its Session ID
-   * names the chain from then on. Every clip a hub's Start opened is named, which is why a Start joins no clip a hub opened.
+  /* The clip a Start under a new Session ID joins: one of the sensor its time names that the camera opened, its chain's open clip, named by no Start,
+   * holding no stop and no kept stop place, whose window holds the Start's place, from half its first fragment before its first place to its first place
+   * plus the span limit, where the feed finds no fragment start of that sensor at the place or finds one on the clip's own recording at or after its first
+   * fragment; the clip whose first place lies nearest the Start's takes it where several qualify. A Start that joins is answered that clip's Clip ID and
+   * queues no event, and its Session ID names the chain from then on. Every clip a hub's Start opened is named, which is why a Start joins no clip a hub
+   * opened.
    */
-  private join(sessionID: bigint, start: bigint): ClipSession | undefined {
-    const found = this.feed.fragmentAt(start, 'start')
+  private join(sessionID: bigint, start: bigint, sensorUUID: string): ClipSession | undefined {
+    const found = this.feed.fragmentAt(start, 'start', sensorUUID)
     let joined: { apart: bigint, chain: ClipChain, clip: ClipSession } | undefined
 
     for (const [clip, chain] of this.clips) {
@@ -2326,7 +2351,7 @@ export class CMAFRecordingManagement {
         ? -offset
         : offset
 
-      if (chain.open !== clip || chain.named(clip) || clip.bounded || offset * 2n < -clip.first.duration || offset > CLIP_SPAN_LIMIT
+      if (clip.sensorUUID !== sensorUUID || chain.open !== clip || chain.named(clip) || clip.bounded || offset * 2n < -clip.first.duration || offset > CLIP_SPAN_LIMIT
         || (found !== undefined && !clip.reads(found)) || (joined !== undefined && joined.apart <= apart)) {
         continue
       }
@@ -2352,12 +2377,12 @@ export class CMAFRecordingManagement {
   /* Opens a clip at the fragment a hub's Start names, or at the fragment a cut names for the camera's own next clip. It is refused where the management
    * stops serving the identity it was asked under or the chain it carries on is not live, while recording is disallowed or the accessory is unpublished,
    * whatever the plugin states of the camera's source, while the camera holds no upload credential or no publishing point, or no Camera Key a content key
-   * derives from, each a refusal that also raises the problem refusalWarning states, and with no recording to draw on: for a Start, a place that
-   * matches no fragment start within half a fragment across every recording the feed keeps, and for a cut, a fragment the recording does not hold, each
+   * derives from, each a refusal that also raises the problem refusalWarning states, and with no recording to draw on: for a Start, a place that matches no
+   * fragment start within half a fragment across the recordings the feed keeps of its sensor, and for a cut, a fragment the recording does not hold, each
    * read as it stands, or one whose bytes are released. Its Clip ID is saved before the answer, and a save that fails opens and queues nothing. Video keeps
-   * arriving while the save is waited for, and the camera can be destroyed or handed another identity: the open is checked again once its number is
-   * saved, and one refused then has spent its number. The clip goes where adopt puts it in the turn it is made, and its reader opens in this same turn as
-   * the check that found the fragment's bytes.
+   * arriving while the save is waited for, and the camera can be destroyed or handed another identity: the open is checked again once its number is saved,
+   * and one refused then has spent its number. The clip goes where adopt puts it in the turn it is made, and its reader opens in this same turn as the
+   * check that found the fragment's bytes.
    */
   private async open(at: OpenAt, adopt: (clip: ClipSession) => void): Promise<ClipSession> {
     const identity = at.kind === 'cut'
@@ -2439,7 +2464,7 @@ export class CMAFRecordingManagement {
           fragment: at.next.recording.fragment(at.next.index),
           recording: at.next.recording,
         }
-      : this.feed.fragmentAt(at.start, 'start')
+      : this.feed.fragmentAt(at.start, 'start', at.sensorUUID)
 
     if (found?.fragment?.bytes === undefined) {
       this.refuse(at, 'no-recording')
@@ -2486,12 +2511,13 @@ export class CMAFRecordingManagement {
     this.reporter.problem({ kind: 'upload-refused', level: 'warning', sentence: `No clip is uploaded, because ${refusalReason(readiness)}${since}` })
   }
 
-  /* Resumes a paused clip at the fragment a Start names, refusing while that fragment's bytes are gone, the clip staying paused with its stop. Where that
-   * fragment ends past the clip's bound, the fragment opens the next clip of the chain, the Start's Session ID naming it from then on, and the paused clip
-   * finalizes at its pause's stop, sending nothing of the resume; a refused open leaves it paused.
+  /* Resumes a paused clip at the fragment a Start names among the recordings of the clip's own sensor, refusing while that fragment's bytes are gone, the
+   * clip staying paused with its stop. Where that fragment ends past the clip's bound, the fragment opens the next clip of the chain, the Start's Session ID
+   * naming it from then on, and the paused clip finalizes at its pause's stop, sending nothing of the resume; a refused open leaves it paused.
    */
   private async resume(chain: ClipChain, clip: ClipSession, sessionID: bigint, start: bigint): Promise<ClipSession> {
-    const found = this.feed.fragmentAt(start, 'start')
+    const { sensorUUID } = clip
+    const found = this.feed.fragmentAt(start, 'start', sensorUUID)
 
     if (found?.fragment.bytes === undefined) {
       this.debug('resume-refused-no-recording', () => ({ sentence: 'Buffer Upload Command refuses a resume with no recording to draw on.' }))
@@ -2504,7 +2530,12 @@ export class CMAFRecordingManagement {
       return clip
     }
 
-    return await this.open({ chain, kind: 'start', start }, (opened) => {
+    return await this.open({
+      chain,
+      kind: 'start',
+      sensorUUID,
+      start,
+    }, (opened) => {
       clip.stopAt(start, BufferUploadStopAction.FINALIZE)
       this.name(this.attach(chain, opened), sessionID, opened, start)
     })

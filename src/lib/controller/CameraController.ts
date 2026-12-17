@@ -17,7 +17,7 @@ import type {
 import type { MotionZonesManagementOptions, MotionZonesManagementState } from '../camera/MotionZonesManagement.js'
 import type { MultiTierStreamManagementOptions, MultiTierStreamManagementState } from '../camera/MultiTierStreamManagement.js'
 import type { OperatingModeChange, OperatingModeState, StreamingEnabledChange } from '../camera/OperatingModePolicy.js'
-import type { BufferRecording, RecordedKeepers, RecordingAdmission } from '../camera/recording/BufferRecorder.js'
+import type { BufferRecording, RecordedKeepers } from '../camera/recording/BufferRecorder.js'
 import type { CMAFRecordingServices } from '../camera/recording/CMAFRecordingManagement.js'
 import type {
   CameraKeyframe,
@@ -71,7 +71,7 @@ import { MotionAttribution } from '../camera/MotionAttribution.js'
 import { MotionZonesManagement } from '../camera/MotionZonesManagement.js'
 import { MultiTierStreamManagement } from '../camera/MultiTierStreamManagement.js'
 import { OperatingModePolicy, writeSensorStatusActive } from '../camera/OperatingModePolicy.js'
-import { BufferRecorder, validateBufferRecordingOptions } from '../camera/recording/BufferRecorder.js'
+import { BufferRecorder, recordingConsent, validateBufferRecordingOptions } from '../camera/recording/BufferRecorder.js'
 import { CMAFRecordingManagement } from '../camera/recording/CMAFRecordingManagement.js'
 import { ServedRecordings } from '../camera/recording/ServedRecording.js'
 import { SensorRegistry } from '../camera/SensorRegistry.js'
@@ -123,23 +123,24 @@ const SNAPSHOT_STATUSES: Readonly<Record<SnapshotRefusal, HAPStatus>> = {
 type ServiceMapReconciler = (serviceMap: CameraControllerServiceMap) => boolean
 
 // The keepers of one configuration of a camera with the capabilities block, one for each video tier the library holds itself: every keeper, those of the
-// tiers the camera records, in the lists the recorder drives their recording reason by, and those of the tiers marked keepRunning, whose keepRunning
-// reason the controller drives.
+// tiers each recorded sensor records, by the sensor's UUID in lowercase, in the lists its recorder drives their recording reason by, and those of the
+// tiers marked keepRunning, whose keepRunning reason the controller drives.
 interface Keepers {
   readonly every: readonly TierKeeper[]
   readonly listed: readonly TierKeeper[]
-  readonly recorded: RecordedKeepers
+  readonly recorded: ReadonlyMap<string, RecordedKeepers>
 }
 
 // The keepers of a camera that holds no tier: a legacy camera's, and every camera's before its configuration and after its removal.
 const NO_KEEPERS: Keepers = {
   every: [],
   listed: [],
-  recorded: { buffered: [], every: [], onDemand: [] },
+  recorded: new Map(),
 }
 
 // One snapshot's fetch, as a resource request or the data stream hands it to the controller: the picture's size and the request's reason, which every fetch
-// carries, the camera's name for its lines, and the signal of whoever asked, which a legacy handler is never handed.
+// carries, the video sensor a data stream open names where the camera lists it, the camera's name for its lines, and the signal of whoever asked, which a
+// legacy handler is never handed.
 interface SnapshotFetch extends SnapshotFetchRequest {
   readonly accessoryName?: string
   readonly signal?: AbortSignal
@@ -253,7 +254,7 @@ function deserializeSlices<State>(managements: ReadonlyMap<string, { deserialize
 }
 
 /**
- * The video tiers a recording from the camera buffer records, one to four, each the `id` the plugin gives a tier of the recorded sensor whose use is
+ * The video tiers a recording from the camera buffer records, one to four, each the `id` the plugin gives a tier of the recording's sensor whose use is
  * `'both'` or `'record'`, a tier no viewer is offered among them, in the order its sensor lists them, as the recording events and the plugin's
  * `shouldRecord` are handed them.
  *
@@ -262,29 +263,32 @@ function deserializeSlices<State>(managements: ReadonlyMap<string, { deserialize
 export type CameraRecordingTierIds = readonly [number] | readonly [number, number] | readonly [number, number, number] | readonly [number, number, number, number]
 
 /**
- * How a camera with the camera capabilities block records from its camera buffer, the block's `recording` option, which holds what is the camera's: the
- * sensor it records, its prebuffer and its `shouldRecord`. The camera records each tier of the sensor its `sensorUUID` names, the first by default, whose
- * use is `'both'` or `'record'`, which a tier that states no use takes as `'both'` there, as {@link CameraVideoTierOptions.use} sets out, and each tier it
- * records is buffered or on demand. A buffered tier is kept running while recording is allowed, and each recording reaches back the camera's `prebuffer`
- * on it. A tier on demand, for a camera that cannot keep its streams open, has its stream started at a hub's recording open. A recorded tier is buffered
- * where the camera states a prebuffer and the tier does not state {@link CameraVideoTierOptions.recordOnDemand} true, and is on demand otherwise. A
+ * How a camera with the camera capabilities block records from its camera buffer, the block's `recording` option, which holds what is the camera's: its
+ * prebuffer and its `shouldRecord`. The camera records every video sensor that has a tier whose use is `'both'` or `'record'`, which a tier that states no
+ * use takes as `'both'`, as {@link CameraVideoTierOptions.use} sets out, and records each such tier, buffered or on demand. A plugin leaves a sensor out by
+ * giving every one of its tiers the use `'view'`: that sensor is viewed alone. A hub opens one recording for each sensor of a camera of more than one,
+ * whichever saw the motion, and the camera records each sensor's under its own recording and uploads each one's clips apart. A buffered tier is kept
+ * running while recording is allowed, and each recording reaches back the camera's `prebuffer` on it. A tier on demand, for a camera that cannot keep its
+ * streams open, has its stream started at a hub's recording open. A recorded tier is buffered where the camera states a prebuffer and the tier does not
+ * state {@link CameraVideoTierOptions.recordOnDemand} true, and is on demand otherwise, which means one sensor can be buffered and another on demand. A
  * block that leaves the option out, or gives it empty, records each such tier on demand, and one that gives `false` in its place records nothing, as
  * {@link CameraCapabilitiesOptions.recording} sets out.
  *
- * A hub's recording is served from the camera's served tier: the best buffered tier it records, or the best tier it records where none is buffered, the
- * best being the one with the most pixels, the higher bitrate deciding between two of one size. A camera with a buffered tier therefore always serves
- * from one, and its served tier is on demand only where every tier it records is. A recording served from an on-demand tier opens at that tier's first
- * decodable keyframe, the lead-up's first where the stream brings one, and carries that lead-up. A recording served from a buffered tier opens at once on
- * its camera buffer, and each tier it records on demand begins as its stream brings a keyframe.
+ * A hub's recording of a sensor is served from that sensor's served tier: the best buffered tier it records of the sensor, or the best tier it records
+ * of the sensor where none is buffered, the best being the one with the most pixels, the higher bitrate deciding between two of one size. A sensor with a
+ * buffered tier therefore always serves from one, and its served tier is on demand only where every tier the camera records of it is. A recording served
+ * from an on-demand tier opens at that tier's first decodable keyframe, the lead-up's first where the stream brings one, and carries that lead-up. A
+ * recording served from a buffered tier opens at once on its camera buffer, and each tier it records on demand begins as its stream brings a keyframe.
  *
- * A camera records no two tiers of one quality, and each tier it records costs its stream: each buffered tier's stream is kept running while recording is
- * allowed, and each on-demand tier's stream is started at each recording open, which, where the served tier is on demand, falls inside the hub's wait for
- * the recording's first picture. A plugin gives the use `'view'` to a tier the camera need not record.
+ * A camera records no two tiers of one quality of one sensor, and each tier it records costs its stream: each buffered tier's stream, on every sensor it
+ * records, is kept running while recording is allowed, and each on-demand tier's stream is started at each recording open of its sensor, which, where the
+ * served tier is on demand, falls inside the hub's wait for the recording's first picture. A plugin gives the use `'view'` to a tier the camera need not
+ * record.
  *
- * Such a camera uploads each clip a hub commands from the streams of the tiers it records, the served tier's first, and the stream of each tier it records
- * carries the formats Apple's HomeKit Secure Video guide requires: HEVC video, at up to 3840x2160 and 24 or 30 frames per second, and Opus audio captured at
- * 16 or 24 kHz. The guide also gives target bitrates, and says the maximums should not be exceeded: 4K at 4500 kbps average and 5000 maximum, 2K at 2800 and
- * 3000, 1080p at 1700 and 1800.
+ * Such a camera uploads each clip a hub commands from the streams of the tiers it records of the clip's sensor, the served tier's first, and the stream of
+ * each tier it records carries the formats Apple's HomeKit Secure Video guide requires: HEVC video, at up to 3840x2160 and 24 or 30 frames per second, and
+ * Opus audio captured at 16 or 24 kHz. The guide also gives target bitrates, and says the maximums should not be exceeded: 4K at 4500 kbps average and
+ * 5000 maximum, 2K at 2800 and 3000, 1080p at 1700 and 1800.
  * Apple's service refuses a segment that is too large, and the rest of that clip is not uploaded. This testing shows 10 MB is the cap on a segment that
  * service takes, which is why the camera holds each segment under it: it cuts a segment at a keyframe before it reaches that cap, and a stretch from one
  * keyframe to the next that alone reaches the cap leaves as it stands, with a `segment-over-cap` problem on the camera's channel.
@@ -292,11 +296,6 @@ export type CameraRecordingTierIds = readonly [number] | readonly [number, numbe
  * @group Camera
  */
 export interface CameraBufferRecordingOptions {
-  /**
-   * The video sensor the camera records, by its UUID in any case, the block's first sensor where it is left out. A tier of any other sensor is viewed
-   * alone. The camera controller's constructor throws a `TypeError` for a sensor the block does not list.
-   */
-  sensorUUID?: string
   /**
    * Whether the camera buffers the tiers it records, and how far back each recording reaches on a buffered tier before a hub asks for it, in milliseconds.
    * `true` buffers at 5000 milliseconds, and a whole number from 1 to 30000 buffers at that length. Left out, `false` or 0, the camera records each tier on
@@ -309,12 +308,16 @@ export interface CameraBufferRecordingOptions {
   prebuffer?: boolean | number
   /**
    * Whether the camera records a hub's recording, asked once for each open a hub makes, the camera in service and, where its served tier is buffered,
-   * its camera buffer ready, before the library answers the hub's open, with what the `recording-started` event would carry, and answered on the spot. It
-   * is asked before the stream of any tier the camera records on demand starts, which means a declined recording wakes no such stream. `false` declines
-   * the recording, which the library refuses in its answer to the open as busy, raising no problem and no recording event, and `true` records it.
+   * its camera buffer ready, before the library answers the hub's open, with what the `recording-started` event would carry, and answered on the spot. A
+   * hub opens one recording for each sensor of a camera that records more than one, milliseconds apart, and the function is asked at each sensor's open,
+   * the start naming its `sensorUUID`. It is asked before the stream of any tier the camera records on demand starts, which means a declined recording
+   * wakes no such stream. `false` declines the recording, which the library refuses in its answer to the open as busy, raising no problem and no
+   * recording event, and `true` records it.
    *
-   * An `AbortSignal` records the recording until the signal aborts, and the library then ends that recording and no other: its segment in progress goes
-   * to the hub as its last fragment, and `recording-ended` tells of it with the outcome `'aborted'`. The end comes in the microtask after `abort()`
+   * An `AbortSignal` records the recording until the signal aborts, and the library then ends each recording the signal answered and no other: its
+   * segment in progress goes to the hub as its last fragment, and `recording-ended` tells of it with the outcome `'aborted'`. One signal answered for
+   * several sensors' opens ends each of their recordings, and a plugin that ends one sensor's recording alone keeps a signal of its own for each
+   * `sensorUUID`. The end comes in the microtask after `abort()`
    * returns, never inside it. A signal that has aborted already declines the recording as `false` does, and one that aborts after the hub's open is
    * answered but before `recording-started` has reached every listener ends the recording as it starts, before any video is sent. A signal that has
    * aborted declines every later open it answers, with no problem raised: the signal of a plugin's own event ends the open recording as the event ends
@@ -543,7 +546,8 @@ export interface CameraCapabilitiesOptions {
   /**
    * The camera's video sensors, each stated once as an entry the library derives the sensor's Camera Capabilities, its stream services and its zones
    * service from, every value only the library chooses filled in. The camera lists them in this order, the first labelled Primary and the rest Generic,
-   * in Camera Capabilities and in its stream services alike, because a controller shows the sensor that comes first.
+   * in Camera Capabilities and in its stream services alike. A controller on iOS 27.3 shows every sensor, opens each one's streams at a view and lets the
+   * viewer change between them, starting with the first.
    *
    * The camera controller's constructor throws a `TypeError`, naming the member and the sensor or the tier, for a `videoSensors` that is not an array or
    * is empty, an entry that is not an object, naming its index in this list, a sensor UUID that is not a UUID or that two sensors share, either naming
@@ -552,9 +556,9 @@ export interface CameraCapabilitiesOptions {
    * intent, a tier that is not an object, naming its index in `tiers`, two tiers of one sensor sharing an `id`, a `quality` that is not a video quality, a
    * `keepRunning` that is not a boolean, a `use` that is not `'view'`, `'record'` or `'both'`, a `recordOnDemand` that is not a boolean, a `keepRunning`
    * on a tier whose use is `'record'`, a `recordOnDemand` on a tier whose use is `'view'`, a `peakBitrate` below its `bitrate`, a sensor whose every
-   * tier's use is `'record'`, tiers the stream tier codec cannot encode, then, where the camera records, once the `recording` option's sensor and
-   * prebuffer are read, a use of `'both'` or `'record'` on a sensor the camera does not record, a sensor the camera records whose every tier's use is
-   * `'view'` and two tiers the camera records of one quality, and last a configuration Camera Capabilities cannot encode.
+   * tier's use is `'record'`, tiers the stream tier codec cannot encode, then, where the camera records, once the `recording` option's prebuffer is read,
+   * two tiers of one sensor the camera records of one quality and a camera whose every tier on every sensor has the use `'view'`, and last a
+   * configuration Camera Capabilities cannot encode.
    *
    * @example
    * A camera of one sensor, whose best tier runs while the user's switch allows streaming and the camera is in service, its accessory published and its
@@ -591,17 +595,18 @@ export interface CameraCapabilitiesOptions {
    */
   streaming: MultiTierStreamingOptions
   /**
-   * The camera's snapshots: called for each snapshot a hub asks that the library lets through, over the data stream or a resource request, for the
-   * camera's first video sensor, and handed the request's size and reason, that sensor's UUID and what {@link CameraController.latestKeyframe} answers
-   * for it. The library refuses a snapshot without calling the function while streaming is not allowed, with HomeKit Camera Active off, the global
-   * Streaming Enabled off or the camera manually disabled, answering a resource request with HAP status -70412 and the data stream with the reason Not
-   * Allowed. It refuses an event snapshot while Event Snapshots Active is off, a periodic one while Periodic Snapshots Active is off and one naming no
-   * reason while either is off, each as it refuses one while streaming is not allowed. While the camera is out of service, its accessory not published or
-   * its source stated away, it refuses a snapshot without calling the function as well, answering a resource request with HAP status -70402, the
-   * communication failure, and the data stream with the reason Busy. A request of any size but a positive whole number of pixels each way is refused
-   * without the call too. The function answers a promise of the JPEG picture at the asked size. A throw, a rejection and an answer that is no `Buffer` of
-   * at least one octet each fail the snapshot with one `plugin-failure` problem on the camera's channel, printed where nothing subscribes, and a rejection
-   * that follows the library's own abort of the signal raises none.
+   * The camera's snapshots: called for each snapshot a hub asks that the library lets through, over the data stream or a resource request, for the video
+   * sensor a hub's open over the data stream names, or the camera's first where the open names none or a sensor the camera does not list and for every
+   * resource request, and handed the request's size and reason, that sensor's UUID and what {@link CameraController.latestKeyframe} answers for it. The
+   * library refuses a snapshot without calling the function while streaming is not allowed, with HomeKit Camera Active off, the global Streaming Enabled
+   * off or the camera manually disabled, answering a resource request with HAP status -70412 and the data stream with the reason Not Allowed. It refuses
+   * an event snapshot while Event Snapshots Active is off, a periodic one while Periodic Snapshots Active is off and one naming no reason while either is
+   * off, each as it refuses one while streaming is not allowed. While the camera is out of service, its accessory not published or its source stated away,
+   * it refuses a snapshot without calling the function as well, answering a resource request with HAP status -70402, the communication failure, and the
+   * data stream with the reason Busy. A request of any size but a positive whole number of pixels each way is refused without the call too. The function
+   * answers a promise of the JPEG picture at the asked size. A throw, a rejection and an answer that is no `Buffer` of at least one octet each fail the
+   * snapshot with one `plugin-failure` problem on the camera's channel, printed where nothing subscribes, and a rejection that follows the library's own
+   * abort of the signal raises none.
    *
    * The signal is aborted at the snapshot's bound of 25 seconds, when whoever asked is gone and at the camera's removal, and at no other moment, which means a
    * factory reset aborts none and neither does anything after the snapshot is answered. A function that has not answered at 8 seconds raises a
@@ -672,7 +677,7 @@ export interface CameraCapabilitiesOptions {
    * answer as busy. One its `shouldRecord` answers with an `AbortSignal` ends as that signal aborts. The controller tells of each recording through the
    * `recording-started` and `recording-ended` events, and raises the problems of each held tier and its buffer on the camera's channel. The camera
    * controller's constructor throws a `TypeError` for a `recording` that is neither `false` nor an object, for a member its own documentation names and
-   * for a tier's use the sensor it records does not fit, as {@link CameraVideoTierOptions.use} sets out.
+   * for tiers' uses that do not fit a camera that records, as {@link CameraVideoTierOptions.use} sets out.
    *
    * `false` records nothing. The camera publishes none of its recording services, Camera Recording Management, Camera Operating Mode, Data Stream
    * Transport Management, Camera Buffer Management, Camera Key Management and Camera Client Certificate Management, and everything else as a camera that
@@ -771,11 +776,12 @@ export interface CameraStreamingDelegate {
  *    builds every recording a hub asks for from the served tier's: the picture, and the sound where Recording Audio Active is on as the recording opens.
  *    Recording Audio Active turned off during a recording ends that recording's sound at once and for the rest of it, even where it is turned on again,
  *    and turned on it takes effect at the next recording.
- *    The tiers recorded are those of the sensor the block's own `recording` option names by its `sensorUUID`, by default the first, whose use is
- *    `'both'` or `'record'`, every tier of that sensor that states no use among them. That option's `prebuffer` says whether the camera buffers them:
+ *    The tiers recorded are those whose use is `'both'` or `'record'`, on every sensor, every tier that states no use among them, and a sensor every one
+ *    of whose tiers has the use `'view'` is viewed alone. A hub opens one recording for each sensor of a camera of more than one, and the camera records
+ *    each sensor's under its own recording. The block's own `recording` option's `prebuffer` says whether the camera buffers them:
  *    `true` at 5000 milliseconds, or a whole number up to 30000, and the camera records on demand where it states none. A tier that states
- *    `recordOnDemand` true is on demand whatever the prebuffer. The served tier is the best buffered recorded tier, or the best recorded tier where none
- *    is buffered, a tier no viewer is offered among them. {@link CameraBufferRecordingOptions} states the formats Apple's guide requires of
+ *    `recordOnDemand` true is on demand whatever the prebuffer. Each sensor's served tier is its best buffered recorded tier, or its best recorded tier
+ *    where none is buffered, a tier no viewer is offered among them. {@link CameraBufferRecordingOptions} states the formats Apple's guide requires of
  *    each recorded tier's stream, its bitrates and the cap on a segment.
  *    A recording a hub asks for while the camera is out of service, or where the served tier is buffered before its camera buffer holds the prebuffer, is
  *    declined, and so is one the option's `shouldRecord` answers false or with a signal that has aborted, or whose call stopped the recorder, each
@@ -1246,18 +1252,19 @@ export class CameraController extends EventEmitter implements SerializableContro
 
   /**
    * The recording of a camera with the camera capabilities block, from its camera buffer, kept for the controller's life as the recording options are:
-   * the camera's prebuffer and each recorded tier's, 0 for a tier on demand, the recorded sensor in lowercase, the recorded tiers, the served tier and the
-   * plugin's shouldRecord, each validated and settled when the controller is constructed.
+   * each recorded sensor, with its prebuffer and each recorded tier's, 0 for a tier on demand, its UUID in lowercase, its recorded tiers and its served
+   * tier, and the plugin's shouldRecord, each validated and settled when the controller is constructed. It is absent for a camera that records nothing.
    */
   private readonly bufferRecording?: BufferRecording
 
   /**
-   * The recorder of a camera that records from its camera buffer, made with each configuration's recording management.
+   * The recorder of each sensor a camera that records from its camera buffer records, by the sensor's UUID in lowercase, in the sensors' order, made with
+   * each configuration's recording management.
    */
-  private bufferRecorder?: BufferRecorder
+  private readonly bufferRecorders = new Map<string, BufferRecorder>()
 
   /**
-   * The Motion Detected the camera's one motion listener was added to at the configure, which the recorder reads as a recording ends where the camera
+   * The Motion Detected the camera's one motion listener was added to at the configure, which each recorder reads as its recording ends where the camera
    * records a tier on demand: absent on a camera without the library's motion sensor, a doorbell with the block and none among them, which reads as no
    * motion.
    */
@@ -1265,7 +1272,7 @@ export class CameraController extends EventEmitter implements SerializableContro
 
   /**
    * The keepers of a camera with the camera capabilities block, made at each configuration ahead of its recording management, one for each video tier the
-   * library holds itself: every keeper; those of the tiers the camera records, whose recording reason the recorder drives, in its lists, each the
+   * library holds itself: every keeper; those of the tiers the camera records, whose recording reason its sensor's recorder drives, in that sensor's lists, each the
    * served tier's first where it stands in it: every recorded tier's, the buffered tiers' and the on-demand tiers'; and those of the tiers marked
    * `keepRunning`, which the controller raises while the user's switch allows streaming and the camera is in service, its accessory published and its
    * source not stated away.
@@ -1353,7 +1360,7 @@ export class CameraController extends EventEmitter implements SerializableContro
 
   /**
    * Each video sensor's tier table, keyed by its sensor UUID in lowercase, as its multi-tier management takes it. The WebRTC engine joins a sensor's tiers
-   * through it for a view from away, each keeper holds its tier through it, and the recorder reads the served tier's camera buffer through it.
+   * through it for a view from away, each keeper holds its tier through it, and each sensor's recorder reads its served tier's camera buffer through it.
    */
   private readonly tierTables = new Map<string, TierTable>()
 
@@ -1489,10 +1496,10 @@ export class CameraController extends EventEmitter implements SerializableContro
         },
       }
 
-      // The boundary settled the recording's tiers and their supply above, and its shouldRecord is read here. A camera whose recording option is false
-      // records nothing: the boundary settled no recorded tier for it, and no buffer recording is settled.
+      // The boundary settled each recorded sensor's tiers and their supply above, and the shouldRecord every sensor's recorder asks is read here. A camera
+      // whose recording option is false records nothing: the boundary settled no recorded sensor for it, and no buffer recording is settled.
       const { recording } = capabilities
-      this.bufferRecording = (recording === false) || (sensors.recorded === undefined)
+      this.bufferRecording = (recording === false) || (sensors.recorded.length === 0)
         ? undefined
         : validateBufferRecordingOptions(recording, sensors.recorded)
 
@@ -2062,7 +2069,7 @@ export class CameraController extends EventEmitter implements SerializableContro
 
   // The recording services are one set, which the recording management's reconciler adopts or builds while the camera records, through its delegate or
   // from its camera buffer, and deletes from a camera that does not record. A camera with the capabilities block makes its keepers first, whether or not it
-  // records: a construct and a restore each run this reconciler once for each configuration, and the recorder is handed its keepers as it is made.
+  // records: a construct and a restore each run this reconciler once for each configuration, and each sensor's recorder is handed its keepers as it is made.
   private reconcileRecordingServices(serviceMap: CameraControllerServiceMap): boolean {
     if (this.sensorRegistry) {
       this.createKeepers()
@@ -2425,18 +2432,21 @@ export class CameraController extends EventEmitter implements SerializableContro
       this.motionAttribution = attribution
 
       /* One listener takes each edge of Motion Detected, a report's and a direct write's alike, and hands it to every consumer of motion, the attribution,
-       * the HKSV3 recording management's event queue and the recorder, whose hold of a tier on demand also reads the value this characteristic holds. No
-       * consumer listens on its own. The listener skips a write that leaves the value as it stands and is registered ahead of the service's own listener:
-       * the attribution writes its list before the service forwards the motion change. The ownership stack releases it at a removal.
+       * the HKSV3 recording management's event queue and each sensor's recorder, whose hold of a tier on demand also reads the value this characteristic
+       * holds. No consumer listens on its own. The listener skips a write that leaves the value as it stands and is registered ahead of the service's own
+       * listener: the attribution writes its list before the service forwards the motion change. The ownership stack releases it at a removal.
        */
       const motionDetected = motionService.getCharacteristic(Characteristic.MotionDetected)
       const recordingManagement = this.cmafRecordingManagement
-      const recorder = this.bufferRecorder
+      const recorders = Array.from(this.bufferRecorders.values())
       const motionChanged = ({ newValue, oldValue }: CharacteristicChange): void => {
         if (!!newValue !== !!oldValue) {
           attribution.motionChanged(!!newValue)
           recordingManagement?.motionChanged(!!newValue)
-          recorder?.motionChanged(!!newValue)
+
+          for (const recorder of recorders) {
+            recorder.motionChanged(!!newValue)
+          }
         }
       }
 
@@ -2488,12 +2498,16 @@ export class CameraController extends EventEmitter implements SerializableContro
       }, management.serviceKey)
     }
 
-    /* A camera that records from its camera buffer holds each recorded tier, a buffered tier while the user's switch allows recording and the camera is
-     * in service, its accessory published and its source not stated away, and a tier on demand from a hub's open, and each tier marked keepRunning while
-     * the user's switch allows streaming and the camera is in service, from this configure on, the tier tables standing. The plugin's tierDemandStarted
-     * runs here for each tier a reason holds already, and otherwise once the camera is in service or, for a recorded tier on demand, at a hub's open.
+    /* A camera that records from its camera buffer holds each recorded tier of every sensor it records, a buffered tier while the user's switch allows
+     * recording and the camera is in service, its accessory published and its source not stated away, and a tier on demand from a hub's open, and each tier
+     * marked keepRunning while the user's switch allows streaming and the camera is in service, from this configure on, the tier tables standing. Each
+     * sensor's recorder is configured in the sensors' order. The plugin's tierDemandStarted runs here for each tier a reason holds already, and otherwise
+     * once the camera is in service or, for a recorded tier on demand, at a hub's open.
      */
-    this.bufferRecorder?.configure()
+    for (const recorder of this.bufferRecorders.values()) {
+      recorder.configure()
+    }
+
     this.operatingMode.subscribeDerivation('streamingInService', () => this.keepRunning())
     this.keepRunning()
   }
@@ -2552,27 +2566,29 @@ export class CameraController extends EventEmitter implements SerializableContro
 
   /* The recording management reads the event triggers from the recording and sensor options the controller keeps. On a camera with the capabilities block
    * it takes the configuration's feed, which turns on the producer reference time box its recordings carry and serves those recordings to the HKSV3
-   * recording management's clips, and the recorder's decision it asks before it answers a recording open, and it answers the snapshots a hub asks over
-   * the data stream through this controller's snapshot gate, whose cause of a refusal it maps to its own reason, its fetch, and the route that tells
-   * this controller's `snapshot-refused` event of a size the management refuses. The feed goes on the ownership stack before that management: a removal
-   * drops the management first. The feed's `store-full` problem names the sensor the camera buffer records and goes through this configuration's
-   * reporter, as each failed call of that management's delegate does.
+   * recording management's clips, the recorder of each sensor the camera records, which each of that sensor's streams calls and whose decision it asks
+   * before it answers a recording open of that sensor, and every sensor the camera lists, and it answers the snapshots a hub asks over the data stream
+   * through this controller's snapshot gate, whose cause of a refusal it maps to its own reason, its fetch, and the route that tells this controller's
+   * `snapshot-refused` event of a size the management refuses. The feed goes on the ownership stack before that management: a removal drops the
+   * management first. The feed's `store-full` problem names the sensor of the recording that gave up its bytes first and goes through this
+   * configuration's reporter, as each failed call of a recorder does.
    */
   private createRecordingManagement(
     delegate: CameraRecordingDelegate,
     options: CameraRecordingOptions | undefined,
     services?: RecordingManagementServices,
-    admit?: (streamId: number) => RecordingAdmission,
+    recorders?: ReadonlyMap<string, BufferRecorder>,
   ): RecordingManagement {
     const { bufferRecording } = this
     const feed = bufferRecording && this.ownership.use(new ServedRecordings({
       reporter: this.reporter!,
-      sensorUUID: bufferRecording.sensorUUID,
+      sensors: bufferRecording.sensors.map(({ sensorUUID }) => sensorUUID),
     }))
     const capabilities = feed && {
-      admit,
       feed,
+      recorders: recorders!,
       reporter: this.reporter!,
+      sensors: this.sensorStreamTiers().map(({ sensorUUID }) => sensorUUID),
       snapshot: {
         refusal: (reason: ResourceRequestReason | undefined): SnapshotRefusal | undefined => this.snapshotGate(this.reporter!.name, reason),
         fetch: async (request: SnapshotFetch): Promise<Buffer> => await this.fetchSnapshot(request),
@@ -2586,27 +2602,27 @@ export class CameraController extends EventEmitter implements SerializableContro
   }
 
   /* One keeper for each video tier the library holds itself, made at each configuration of a camera with the capabilities block ahead of its recording
-   * management, whether or not the camera records: each tier the camera records, whose recording reason the recorder drives, and each tier marked
-   * keepRunning, whose keepRunning reason the controller drives. A recorded tier marked keepRunning takes one keeper, which raises one demand and one set
-   * of problems. A recorded tier's keeper spans that tier's own settled prebuffer while its recording reason stands, nothing for a tier on demand, whose
-   * settled prebuffer is 0, and a keeper of a tier the camera does not record is given a prebuffer of 0, which it never reads, since its recording reason
-   * never stands. The recorded keepers go into the recorder's lists here, every recorded tier's, the buffered tiers' and the on-demand tiers', each
-   * the served tier's first where it stands in it and then in the sensor's order, a tier no viewer is offered among them, which means no later call site
-   * works out a tier's supply again. The served tier's keeper alone tells this configuration's recorder of a long gap: the served tier alone decides a
-   * recording, and nothing another recorded tier's stream does ends one. Each keeper reaches its tier's buffer through the sensor's tier table by a lookup,
-   * since the tables are built after the recording reconciler, reports through this configuration's reporter, and goes on the ownership stack ahead of the
-   * recording management. A removal closes every keeper and releases its reasons before it disposes of the stack, which is why the stack's order of the
-   * keepers and the management changes nothing.
+   * management, whether or not the camera records: each tier the camera records, whose recording reason its sensor's recorder drives, and each tier
+   * marked keepRunning, whose keepRunning reason the controller drives. A recorded tier marked keepRunning takes one keeper, which raises one demand and
+   * one set of problems. A recorded tier's keeper spans that tier's own settled prebuffer while its recording reason stands, nothing for a tier on
+   * demand, whose settled prebuffer is 0, and a keeper of a tier the camera does not record is given a prebuffer of 0, which it never reads, since its
+   * recording reason never stands. Each recorded sensor's keepers go into its recorder's lists here, every recorded tier's, the buffered tiers' and the
+   * on-demand tiers', each the served tier's first where it stands in it and then in the sensor's order, a tier no viewer is offered among them, which
+   * means no later call site works out a tier's supply again. The served tier's keeper alone tells its sensor's recorder of this configuration of a long
+   * gap: a sensor's served tier alone decides its recording, and nothing another recorded tier's stream does ends one. Each keeper reaches its tier's
+   * buffer through the sensor's tier table by a lookup, since the tables are built after the recording reconciler, reports through this configuration's
+   * reporter, and goes on the ownership stack ahead of the recording management. A removal closes every keeper and releases its reasons before it
+   * disposes of the stack, which is why the stack's order of the keepers and the management changes nothing.
    */
   private createKeepers(): void {
     const { bufferRecording } = this
     const reporter = this.reporter!
     const tierTable = (sensorUUID: string): TierTable | undefined => this.tierTables.get(sensorUUID)
     const keepers = new Map<string, TierKeeper>()
-    const recorded: { buffered: TierKeeper[], every: TierKeeper[], onDemand: TierKeeper[] } = { buffered: [], every: [], onDemand: [] }
+    const recorded = new Map<string, RecordedKeepers>()
 
-    if (bufferRecording !== undefined) {
-      const { prebuffers, sensorUUID, served, tierIds } = bufferRecording
+    for (const { prebuffers, sensorUUID, served, tierIds } of bufferRecording?.sensors ?? []) {
+      const lists: { buffered: TierKeeper[], every: TierKeeper[], onDemand: TierKeeper[] } = { buffered: [], every: [], onDemand: [] }
       const order = [
         served,
         ...tierIds.filter(id => id !== served),
@@ -2616,7 +2632,7 @@ export class CameraController extends EventEmitter implements SerializableContro
         const prebuffer = prebuffers.get(tierId)!
         const keeper = new TierKeeper({
           gap: (tierId === served)
-            ? () => this.bufferRecorder?.lapsed()
+            ? () => this.bufferRecorders.get(sensorUUID)?.lapsed()
             : undefined,
           prebuffer,
           reporter,
@@ -2626,14 +2642,16 @@ export class CameraController extends EventEmitter implements SerializableContro
         })
 
         keepers.set(`${sensorUUID} ${tierId}`, keeper)
-        recorded.every.push(keeper)
+        lists.every.push(keeper)
 
         if (prebuffer > 0) {
-          recorded.buffered.push(keeper)
+          lists.buffered.push(keeper)
         } else {
-          recorded.onDemand.push(keeper)
+          lists.onDemand.push(keeper)
         }
       }
+
+      recorded.set(sensorUUID, lists)
     }
 
     const marked = this.sensorStreamTiers().flatMap(({ tiers }) => Array.from(tiers.values()).filter(tier => tier.keepRunning))
@@ -2660,58 +2678,79 @@ export class CameraController extends EventEmitter implements SerializableContro
     this.keepers = { every, listed, recorded }
   }
 
-  /* A camera with the camera capabilities block that records does so from its camera buffer: its recording management takes the recorder as its delegate, whose
-   * decision on each open it asks before it answers the open, and no legacy options. The recorder is this configuration's, handed the recorded tiers'
-   * keepers in the lists the keepers' factory made, and goes on the ownership stack after the management: a removal drops it first. It reaches the served tier's
-   * buffer through the sensor's tier table, by a lookup, since the tables are built after the recording reconciler, and reads the Motion Detected the
-   * configure's one listener was added to. Every problem goes through this configuration's reporter and every recording event through the guarded
-   * dispatch.
+  /* A camera with the camera capabilities block that records does so from its camera buffer, through one recorder for each sensor it records, made in
+   * the sensors' order: its recording management takes the recorders, each the delegate of its own sensor's streams, whose decision on each open of that
+   * sensor it asks before it answers the open, the first its public delegate, and no legacy options. Each recorder is this configuration's, handed its
+   * sensor's keepers in the lists the keepers' factory made and the one consent every recorder of the configuration asks, which reports a wrong answer of
+   * the plugin's shouldRecord once for the configuration, and goes on the ownership stack after the management: a removal drops them first, in no promised
+   * order. Each reaches its served tier's buffer through its sensor's tier table, by a lookup, since the tables are built after the recording reconciler,
+   * and reads the Motion Detected the configure's one listener was added to. Every problem goes through this configuration's reporter and every recording
+   * event through the guarded dispatch.
    */
   private createBufferRecordingManagement(recording: BufferRecording, services?: RecordingManagementServices): RecordingManagement {
-    const recorder = new BufferRecorder({
-      ...recording,
-      ended: end => dispatchEvent(this, CameraControllerEvents.RECORDING_ENDED, this.reporter, end),
-      keepers: this.keepers.recorded,
-      motion: () => !!this.recordedMotion?.value,
-      policy: this.operatingMode,
-      reporter: this.reporter!,
-      started: start => dispatchEvent(this, CameraControllerEvents.RECORDING_STARTED, this.reporter, start),
-      tierTable: sensorUUID => this.tierTables.get(sensorUUID),
-    })
-    const management = this.createRecordingManagement(recorder, undefined, services, streamId => recorder.admit(streamId))
+    const consent = recordingConsent(recording.shouldRecord, this.reporter!)
+    const recorders = new Map(recording.sensors.map(sensor => [
+      sensor.sensorUUID,
+      new BufferRecorder({
+        ...sensor,
+        consent,
+        ended: end => dispatchEvent(this, CameraControllerEvents.RECORDING_ENDED, this.reporter, end),
+        keepers: this.keepers.recorded.get(sensor.sensorUUID)!,
+        motion: () => !!this.recordedMotion?.value,
+        policy: this.operatingMode,
+        reporter: this.reporter!,
+        started: start => dispatchEvent(this, CameraControllerEvents.RECORDING_STARTED, this.reporter, start),
+        tierTable: sensorUUID => this.tierTables.get(sensorUUID),
+      }),
+    ]))
+    const [first] = recorders.values()
+    const management = this.createRecordingManagement(first, undefined, services, recorders)
 
-    this.bufferRecorder = this.ownership.use(recorder)
+    for (const [sensorUUID, recorder] of recorders) {
+      this.bufferRecorders.set(sensorUUID, this.ownership.use(recorder))
+    }
 
     return management
   }
 
-  /* The HKSV3 recording management takes the policy that gates its clips, the feed they upload from, the recorded tiers, this configuration's reporter and
-   * the longest segment the recording can cut, and the accessory's context once one is held. The recorded tiers are the settled answer's, each with its
-   * quality and its stated bit rates from the recorded sensor's tier set, in bits per second where the tier states kbps, beside the served tier and the
-   * sensor's stated sound. That segment is the camera buffer's longest reach at the camera's settled prebuffer, in whole seconds rounded up, since the
-   * recorder cuts none longer, at a keyframe or as it stands: that prebuffer is the served tier's and the longest any recorded tier keeps, every buffered
-   * tier sharing the one length the camera states and a tier on demand keeping none.
+  /* The HKSV3 recording management takes the policy that gates its clips, the feed they upload from, each recorded sensor's tiers and the longest segment
+   * its recording can cut, and this configuration's reporter, and the accessory's context once one is held. Each sensor's recorded tiers are the settled
+   * answer's, each with its quality and its stated bit rates from the sensor's tier set, in bits per second where the tier states kbps, beside its served
+   * tier, its stated sound and, where the block lists more than one video sensor, its UUID, which each clip of its recording names in its playlist because
+   * the Home app on iOS 27.3 shows "No Recording" for such a camera's clip that names none. A camera of one sensor gives no UUID, and a hub's open for it
+   * names none. That segment is the camera buffer's longest reach at the sensor's settled prebuffer, in whole seconds rounded up, since its recorder cuts
+   * none longer, at a keyframe or as it stands: that prebuffer is its served tier's and the longest any of its recorded tiers keeps, every buffered tier
+   * sharing the one length the camera states and a tier on demand keeping none.
    */
   private createCMAFRecordingManagement(services: Partial<CMAFRecordingServices>): CMAFRecordingManagement {
-    const { prebuffer, sensorUUID, served, tierIds } = this.bufferRecording!
-    const { audioStreamTiers, tiers } = this.sensorStreamTiers().find(set => set.sensorUUID === sensorUUID)!
+    const sets = this.sensorStreamTiers()
     const management = new CMAFRecordingManagement({
       feed: this.servedRecordings!,
       policy: this.operatingMode,
-      recorded: {
-        served,
-        sound: audioStreamTiers.tiers[0].targetAverageBitrate,
-        tiers: new Map(tierIds.map((tierId) => {
-          const { bitrate, peakBitrate, quality } = tiers.get(tierId)!
+      recorded: new Map(this.bufferRecording!.sensors.map(({ prebuffer, sensorUUID, served, tierIds }) => {
+        const { audioStreamTiers, tiers } = sets.find(set => set.sensorUUID === sensorUUID)!
 
-          return [
-            tierId,
-            { average: bitrate * 1000, peak: peakBitrate * 1000, quality },
-          ]
-        })),
-      },
+        return [
+          sensorUUID,
+          {
+            sensorUUID: (sets.length > 1)
+              ? sensorUUID
+              : undefined,
+            served,
+            sound: audioStreamTiers.tiers[0].targetAverageBitrate,
+            targetDuration: Math.ceil(longestReach(prebuffer) / 1000),
+            tiers: new Map(tierIds.map((tierId) => {
+              const { bitrate, peakBitrate, quality } = tiers.get(tierId)!
+
+              return [
+                tierId,
+                { average: bitrate * 1000, peak: peakBitrate * 1000, quality },
+              ]
+            })),
+          },
+        ]
+      })),
       reporter: this.reporter!,
-      targetDuration: Math.ceil(longestReach(prebuffer) / 1000),
     }, services)
     this.cmafRecordingManagement = this.ownership.adopt(management, cmafRecordingManagement => void cmafRecordingManagement.destroy())
 
@@ -2963,7 +3002,7 @@ export class CameraController extends EventEmitter implements SerializableContro
     this.motionZonesManagements.clear()
     this.cmafRecordingManagement = undefined
     this.servedRecordings = undefined
-    this.bufferRecorder = undefined
+    this.bufferRecorders.clear()
     this.keepers = NO_KEEPERS
     this.motionAttribution = undefined
     this.recordedMotion = undefined
@@ -3082,9 +3121,12 @@ export class CameraController extends EventEmitter implements SerializableContro
    * @private
    */
   handleFactoryReset(): void {
-    // The recorder ends an open recording, a waiting one among them, as cancelled and releases every recorded keeper's recording reason, buffered and on
-    // demand alike, and every keeper's keepRunning reason is released, all first: the sessions' reset below withdraws no demand a keeper still waits on.
-    this.bufferRecorder?.reset()
+    // Each sensor's recorder, in the sensors' order, ends its open recording, a waiting one among them, as cancelled and releases every recorded keeper's
+    // recording reason, buffered and on demand alike, and every keeper's keepRunning reason is released, all first: the sessions' reset below withdraws no
+    // demand a keeper still waits on.
+    for (const recorder of this.bufferRecorders.values()) {
+      recorder.reset()
+    }
 
     for (const keeper of this.keepers.every) {
       keeper.release('keepRunning')
@@ -3442,20 +3484,20 @@ export class CameraController extends EventEmitter implements SerializableContro
     }
   }
 
-  /* The fetch of one picture from the block's snapshot function, for the camera's first video sensor, handed the newest keyframe the library holds of it
-   * and a signal of the call's own, which the bound's expiry, the asker's signal, through one registration and before the function is called where it
-   * has aborted already, and the controller's removal abort, and nothing else does. The call's settlement, its answer or its error, is awaited through
-   * settleWithin over that signal: the fetch settles at the first of the answer, the error and the abort, and an outcome of `undefined` is the abort alone.
+  /* The fetch of one picture from the block's snapshot function, for the video sensor the fetch names or the camera's first where it names none, handed
+   * the newest keyframe the library holds of that sensor and a signal of the call's own, which the bound's expiry, the asker's signal, through one
+   * registration and before the function is called where it has aborted already, and the controller's removal abort, and nothing else does. The call's
+   * settlement, its answer or its error, is awaited through settleWithin over that signal: the fetch settles at the first of the answer, the error and the
+   * abort, and an outcome of `undefined` is the abort alone.
    * A rejection is a `plugin-failure` problem of the camera's unless the call's signal was aborted first.
    * Every settle releases the bound, the registration on the asker's signal and the call's place among the pending calls, which means nothing aborts the
    * function's signal once the fetch has settled.
    */
   private async fetchFromFunction(
     snapshot: (request: CameraSnapshotRequest, signal: AbortSignal) => Promise<Buffer>,
-    { height, reason, signal, width }: SnapshotFetch,
+    { height, reason, sensorUUID = this.sensorRegistry!.sensorUUIDs[0], signal, width }: SnapshotFetch,
   ): Promise<Buffer> {
     const reporter = this.reporter!
-    const sensorUUID = this.sensorRegistry!.sensorUUIDs[0]
     const request: CameraSnapshotRequest = {
       height,
       keyframe: this.latestKeyframe(sensorUUID),

@@ -109,6 +109,11 @@ function withUses(sensor: CameraVideoSensor, uses: Readonly<Record<number, Camer
   }
 }
 
+// A sensor every one of whose tiers states the use 'view', which a camera that records views alone.
+function viewedAlone(sensor: CameraVideoSensor): CameraVideoSensor {
+  return withUses(sensor, Object.fromEntries(sensor.tiers.map(({ id }) => [id, 'view'])))
+}
+
 // The first sensor's tiers as their encodings alone, on which a row states a member a tier's use refuses, as an untyped caller can.
 const ENCODINGS = SENSOR_A.tiers.map(({ bitrate, frameRate, height, id, quality, width }) => ({
   bitrate,
@@ -190,12 +195,9 @@ const SOUND_CASES: {
     audioSource: 'shared',
     name: 'is shared and not the recorded sensor',
     read: 1,
-    recording: {
-      sensorUUID: SENSOR_A.uuid,
-    },
     sensors: [
       recordingOf([2]),
-      sourced(SMALLEST_FIRST, 'shared'),
+      sourced(viewedAlone(SMALLEST_FIRST), 'shared'),
     ],
     soundTierId: 3,
     sounding: [3],
@@ -772,8 +774,8 @@ describe('multi-tier streaming options', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
-  it('reads nothing of a recorded member a JavaScript plugin gives its tiers, two marked true and one marked 1, and records every tier of the first sensor '
-    + 'by default, settling the use \'both\' on each of them and \'view\' on every other', () => {
+  it('reads nothing of a recorded member a JavaScript plugin gives its tiers, two marked true and one marked 1, and records every tier of a sensor that '
+    + 'states no use, settling the use \'both\' on each of them and \'view\' on every other', () => {
     // An untyped caller can still write the member on its tiers, none of them the first sensor's best.
     const marked = (sensor: CameraVideoSensor, marks: Record<number, unknown>): CameraVideoSensor => ({
       ...sensor,
@@ -783,22 +785,24 @@ describe('multi-tier streaming options', () => {
     })
     const sensors = [
       marked(SENSOR_A, { 2: true, 3: true }),
-      marked(SENSOR_B, { 1: 1 }),
+      marked(viewedAlone(SENSOR_B), { 1: 1 }),
     ]
 
     const { recorded, tierSets } = validateVideoSensors(sensors, idleStreaming(), false)
 
     expect(() => new CameraController(withCapabilities(sensors))).not.toThrow()
-    expect(recorded).toEqual({
-      ...supplied(0, [
-        [1, 0],
-        [2, 0],
-        [3, 0],
-      ]),
-      sensorUUID: SENSOR_A.uuid,
-      served: 1,
-      tierIds: [1, 2, 3],
-    })
+    expect(recorded).toEqual([
+      {
+        ...supplied(0, [
+          [1, 0],
+          [2, 0],
+          [3, 0],
+        ]),
+        sensorUUID: SENSOR_A.uuid,
+        served: 1,
+        tierIds: [1, 2, 3],
+      },
+    ])
     expect(tierSets.map(({ tiers }) => Array.from(tiers.values(), ({ recordOnDemand, use }) => [use, recordOnDemand]))).toEqual([
       [
         ['both', true],
@@ -820,55 +824,69 @@ describe('multi-tier streaming options', () => {
       recording).recorded
 
     expect([
-      settled([SENSOR_A, SMALLEST_FIRST]),
-      settled([
-        withUses(SENSOR_A, { 2: 'view' }),
-        SMALLEST_FIRST,
-      ]),
-      settled([SENSOR_A, SMALLEST_FIRST], { sensorUUID: SMALLEST_FIRST.uuid }),
       settled([
         SENSOR_A,
+        viewedAlone(SMALLEST_FIRST),
+      ]),
+      settled([
+        withUses(SENSOR_A, { 2: 'view' }),
+        viewedAlone(SMALLEST_FIRST),
+      ]),
+      settled([
+        viewedAlone(SENSOR_A),
+        SMALLEST_FIRST,
+      ]),
+      settled([
+        viewedAlone(SENSOR_A),
         withUses(SMALLEST_FIRST, { 3: 'view' }),
-      ], { sensorUUID: SMALLEST_FIRST.uuid }),
+      ]),
     ]).toEqual([
-      {
-        ...supplied(0, [
-          [1, 0],
-          [2, 0],
-          [3, 0],
-        ]),
-        sensorUUID: SENSOR_A.uuid,
-        served: 1,
-        tierIds: [1, 2, 3],
-      },
-      {
-        ...supplied(0, [
-          [1, 0],
-          [3, 0],
-        ]),
-        sensorUUID: SENSOR_A.uuid,
-        served: 1,
-        tierIds: [1, 3],
-      },
-      {
-        ...supplied(0, [
-          [1, 0],
-          [2, 0],
-          [3, 0],
-        ]),
-        sensorUUID: SMALLEST_FIRST.uuid,
-        served: 3,
-        tierIds: [1, 2, 3],
-      },
-      {
-        ...supplied(0, [
-          [1, 0],
-          [2, 0],
-        ]),
-        sensorUUID: SMALLEST_FIRST.uuid,
-        served: 2,
-        tierIds: [1, 2],
-      },
+      [
+        {
+          ...supplied(0, [
+            [1, 0],
+            [2, 0],
+            [3, 0],
+          ]),
+          sensorUUID: SENSOR_A.uuid,
+          served: 1,
+          tierIds: [1, 2, 3],
+        },
+      ],
+      [
+        {
+          ...supplied(0, [
+            [1, 0],
+            [3, 0],
+          ]),
+          sensorUUID: SENSOR_A.uuid,
+          served: 1,
+          tierIds: [1, 3],
+        },
+      ],
+      [
+        {
+          ...supplied(0, [
+            [1, 0],
+            [2, 0],
+            [3, 0],
+          ]),
+          sensorUUID: SMALLEST_FIRST.uuid,
+          served: 3,
+          tierIds: [1, 2, 3],
+        },
+      ],
+      [
+        {
+          ...supplied(0, [
+            [1, 0],
+            [2, 0],
+          ]),
+          sensorUUID: SMALLEST_FIRST.uuid,
+          served: 2,
+          tierIds: [1, 2],
+        },
+      ],
     ])
   })
 
@@ -881,7 +899,7 @@ describe('multi-tier streaming options', () => {
         sourced(recordingOf(tierIds, onDemand), 'shared'),
       ], idleStreaming(), false, { prebuffer })
 
-      return [recorded!.served, tierSets[0].soundTierId]
+      return [recorded[0].served, tierSets[0].soundTierId]
     }
 
     expect([
@@ -897,24 +915,27 @@ describe('multi-tier streaming options', () => {
     ])
   })
 
-  it('settles the use \'both\' on the entry of every tier the camera records and offers and \'view\' on every other, every tier of the first sensor by '
-    + 'default, and recordOnDemand true on a tier it records on demand alone', () => {
+  it('settles the use \'both\' on the entry of every tier the camera records and offers and \'view\' on every other, every tier of a sensor that '
+    + 'states no use by default, and recordOnDemand true on a tier it records on demand alone', () => {
     const uses = (sensors: CameraVideoSensor[], recording?: CameraBufferRecordingOptions): [CameraTierUse, boolean][][] => validateVideoSensors(sensors,
       idleStreaming(), false, recording).tierSets.map(({ tiers }) => Array.from(tiers.values(), ({ recordOnDemand, use }) => [use, recordOnDemand]))
 
     expect([
-      uses([SENSOR_A, SENSOR_B], { prebuffer: true }),
-      uses([
-        recordingOf([2]),
-        SENSOR_B,
-      ], { prebuffer: true }),
       uses([
         SENSOR_A,
+        viewedAlone(SENSOR_B),
+      ], { prebuffer: true }),
+      uses([
+        recordingOf([2]),
+        viewedAlone(SENSOR_B),
+      ], { prebuffer: true }),
+      uses([
+        viewedAlone(SENSOR_A),
         withUses(SENSOR_B, { 2: 'view' }),
-      ], { sensorUUID: SENSOR_B.uuid }),
+      ]),
       uses([
         recordingOf([1, 2], [2]),
-        SENSOR_B,
+        viewedAlone(SENSOR_B),
       ], { prebuffer: true }),
     ]).toEqual([
       [
@@ -982,37 +1003,43 @@ describe('multi-tier streaming options', () => {
     ], idleStreaming(), false)
 
     expect([example.recorded, example.tierSets[0].soundTierId]).toEqual([
+      [
+        {
+          ...supplied(5000, [
+            [2, 5000],
+            [3, 0],
+            [4, 5000],
+          ]),
+          sensorUUID: SENSOR_A.uuid,
+          served: 4,
+          tierIds: [2, 3, 4],
+        },
+      ],
+      1,
+    ])
+    expect(onDemand.recorded).toEqual([
       {
         ...supplied(5000, [
           [2, 5000],
           [3, 0],
-          [4, 5000],
-        ]),
-        sensorUUID: SENSOR_A.uuid,
-        served: 4,
-        tierIds: [2, 3, 4],
-      },
-      1,
-    ])
-    expect(onDemand.recorded).toEqual({
-      ...supplied(5000, [
-        [2, 5000],
-        [3, 0],
-        [4, 0],
-      ]),
-      sensorUUID: SENSOR_A.uuid,
-      served: 2,
-      tierIds: [2, 3, 4],
-    })
-    expect([alone.recorded, alone.tierSets[0].soundTierId]).toEqual([
-      {
-        ...supplied(0, [
           [4, 0],
         ]),
         sensorUUID: SENSOR_A.uuid,
-        served: 4,
-        tierIds: [4],
+        served: 2,
+        tierIds: [2, 3, 4],
       },
+    ])
+    expect([alone.recorded, alone.tierSets[0].soundTierId]).toEqual([
+      [
+        {
+          ...supplied(0, [
+            [4, 0],
+          ]),
+          sensorUUID: SENSOR_A.uuid,
+          served: 4,
+          tierIds: [4],
+        },
+      ],
       4,
     ])
   })
@@ -1020,7 +1047,10 @@ describe('multi-tier streaming options', () => {
   it('reads each tier\'s use alone: the default written out on every tier records as no use does, and a use of \'view\' on one tier changes no other', () => {
     const settledOf = (sensors: CameraVideoSensor[]): ReturnType<typeof validateVideoSensors> => validateVideoSensors(sensors, idleStreaming(), false,
       { prebuffer: true })
-    const unmarked = settledOf([SENSOR_A, SENSOR_B])
+    const unmarked = settledOf([
+      SENSOR_A,
+      viewedAlone(SENSOR_B),
+    ])
 
     expect(settledOf([
       withUses(SENSOR_A, { 1: 'both', 2: 'both', 3: 'both' }),
@@ -1028,12 +1058,86 @@ describe('multi-tier streaming options', () => {
     ])).toEqual(unmarked)
     expect(settledOf([
       withUses(SENSOR_A, { 2: 'view' }),
-      SENSOR_B,
-    ]).recorded?.tierIds).toEqual([1, 3])
+      viewedAlone(SENSOR_B),
+    ]).recorded[0].tierIds).toEqual([1, 3])
     expect(Array.from(settledOf([
       withUses(SENSOR_A, { 2: 'view' }),
-      SENSOR_B,
+      viewedAlone(SENSOR_B),
     ]).tierSets[0].tiers.values(), ({ use }) => use)).toEqual(['both', 'view', 'both'])
+  })
+
+  it('records every sensor that has a tier whose use is \'both\' or \'record\', one entry each in the sensors\' order, a tier that states no use reading '
+    + '\'both\' on every sensor, and views alone a sensor whose every tier reads \'view\', refusing it nothing', () => {
+    const settledOf = (sensors: CameraVideoSensor[]): ReturnType<typeof validateVideoSensors> => validateVideoSensors(sensors, idleStreaming(), false,
+      { prebuffer: true })
+    const both = settledOf([SENSOR_A, SENSOR_B])
+    const entry = (sensorUUID: string): unknown => ({
+      ...supplied(5000, [
+        [1, 5000],
+        [2, 5000],
+        [3, 5000],
+      ]),
+      sensorUUID,
+      served: 1,
+      tierIds: [1, 2, 3],
+    })
+
+    expect(both.recorded).toEqual([
+      entry(SENSOR_A.uuid),
+      entry(SENSOR_B.uuid),
+    ])
+    expect(both.tierSets.map(({ tiers }) => Array.from(tiers.values(), ({ use }) => use))).toEqual([
+      ['both', 'both', 'both'],
+      ['both', 'both', 'both'],
+    ])
+    expect(settledOf([
+      viewedAlone(SENSOR_A),
+      SENSOR_B,
+    ]).recorded).toEqual([
+      entry(SENSOR_B.uuid),
+    ])
+  })
+
+  it('reads two recorded tiers of one quality within each sensor alone: a High tier recorded on each of two sensors records both, and a second High tier '
+    + 'on the second sensor is refused naming that sensor', () => {
+    const second = {
+      ...SENSOR_B,
+      tiers: [
+        ...SENSOR_B.tiers,
+        recordedAlone(),
+      ],
+    }
+
+    expect(validateVideoSensors([SENSOR_A, SENSOR_B], idleStreaming(), false).recorded.map(({ tierIds }) => tierIds)).toEqual([
+      [1, 2, 3],
+      [1, 2, 3],
+    ])
+    expect(() => validateVideoSensors([SENSOR_A, second], idleStreaming(), false)).toThrow(new TypeError(`The video sensor "${SENSOR_B.uuid}" records the `
+      + 'tiers 1 and 4, which share the quality CameraVideoQuality.HIGH, but a camera records no two tiers of one quality: give the use \'view\' to a tier '
+      + 'it need not record, or drop one.'))
+  })
+
+  it('takes a shared sound on each recorded sensor from that sensor\'s own served tier', () => {
+    const { recorded, tierSets } = validateVideoSensors([
+      sourced(recordingOf([2]), 'shared'),
+      sourced({
+        ...SENSOR_B,
+        tiers: recordingUses([3]),
+      }, 'shared'),
+    ], idleStreaming(), false)
+
+    expect([
+      recorded.map(({ served }) => served),
+      tierSets.map(({ soundTierId }) => soundTierId),
+      tierSets.map(({ tiers }) => Array.from(tiers.values()).filter(({ sound }) => sound).map(({ id }) => id)),
+    ]).toEqual([
+      [2, 3],
+      [2, 3],
+      [
+        [2],
+        [3],
+      ],
+    ])
   })
 
   it('settles no recorded tier for a recording option of false, the use of every tier \'view\', one stated \'both\' among them, a tier whose use is '
@@ -1047,7 +1151,7 @@ describe('multi-tier streaming options', () => {
     }
     const { configurations, recorded, tierSets, unused } = validateVideoSensors([sensor, SENSOR_B], idleStreaming(), false, false)
 
-    expect(recorded).toBeUndefined()
+    expect(recorded).toEqual([])
     expect(tierSets.map(({ tiers }) => Array.from(tiers.values(), ({ recordOnDemand, use }) => [use, recordOnDemand]))).toEqual([
       [
         ['view', false],

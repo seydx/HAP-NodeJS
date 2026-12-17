@@ -7392,7 +7392,7 @@ describe('multiTierStreamManagement', () => {
       }
 
       // A camera on an accessory of its own, configured there: its first sensor's tier 3 marked keepRunning, whose first start, that tier's, stays
-      // pending, and its first sensor's tier 1 recorded buffered at a prebuffer of 1 millisecond.
+      // pending, its first sensor's tier 1 recorded buffered at a prebuffer of 1 millisecond, and every tier of its second sensor viewed alone.
       function keptCamera(): { accessory: Accessory, camera: CameraController, delegate: ScriptedTierDelegate, pending: Deferred } {
         const delegate = scriptedTierDelegate()
         const pending = pendingStart(delegate)
@@ -7404,7 +7404,10 @@ describe('multiTierStreamManagement', () => {
               ...SENSOR,
               tiers: recordingUses([1]).map(tier => keptRunning(tier, tier.id === KEPT_TIER)),
             },
-            SECOND_SENSOR,
+            {
+              ...SECOND_SENSOR,
+              tiers: recordingUses([]),
+            },
           ],
         }))
         const accessory = new Accessory('Camera', uuid.generate('a camera leaving service'))

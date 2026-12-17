@@ -13,6 +13,7 @@ import { captureDebugEvents } from '../../../test-utils/engineDebug.js'
 import { initializationSegment, mediaFragment, skeletonPackets, STYP } from '../../../test-utils/mp4Fixtures.js'
 import { detachedReporter, problemsOf } from '../../../test-utils/reporterFixtures.js'
 import { settle } from '../../../test-utils/settle.js'
+import { ntpTime } from '../../util/ntp.js'
 import * as uuid from '../../util/uuid.js'
 import { ProducerReferenceTimeWriter } from './ProducerReferenceTimeWriter.js'
 import { SERVED_RECORDING_GRACE, SERVED_RECORDINGS_CEILING, ServedReader, ServedRecordings } from './ServedRecording.js'
@@ -61,7 +62,7 @@ function largeStream(count: number, options?: Parameters<typeof stream>[1]): Wri
 function quietFeed(): ServedRecordings {
   return new ServedRecordings({
     reporter: detachedReporter(),
-    sensorUUID: SENSOR,
+    sensors: [SENSOR],
   })
 }
 
@@ -71,13 +72,16 @@ function alertingFeed(): { alerts: CameraProblem[], feed: ServedRecordings } {
 
   return {
     alerts: problems,
-    feed: Object.assign(new ServedRecordings({ reporter, sensorUUID: SENSOR }), { holding: true }),
+    feed: Object.assign(new ServedRecordings({
+      reporter,
+      sensors: [SENSOR],
+    }), { holding: true }),
   }
 }
 
 // A recording of a feed that holds, with the packets given added.
 function recorded(packets: WrittenPacket[], feed = Object.assign(quietFeed(), { holding: true })): ServedRecording {
-  const recording = feed.begin()
+  const recording = feed.begin(SENSOR)
 
   for (const packet of packets) {
     recording.add(packet)
@@ -1471,6 +1475,124 @@ describe('servedRecording', () => {
           ['outside', 2, 4],
           ['outside', 2, 4],
         ],
+      ])
+    })
+  })
+
+  describe('a camera of more than one sensor', () => {
+    // Synthetic recorded sensors of a camera, in the sensors' order, as many as given.
+    const sensorsOf = (count: number): string[] => Array.from({ length: count }, (_, index) => `${index}a2b3c4d-0000-4000-8000-00000000000a`)
+
+    // A span of NTP units of the nanoseconds or milliseconds given, rounded down, as a hub's time stands from a stamp.
+    const nanoseconds = (count: number): bigint => (BigInt(count) << 32n) / 1000000000n
+    const milliseconds = (count: number): bigint => (BigInt(count) << 32n) / 1000n
+
+    // Each recorded sensor's recording, its fragments stamped by a writer of its own offset, every sensor's stream cutting on the same instants: an
+    // initialization segment and then fragments of the samples given at 90 kHz, from one wall clock.
+    function recordingsOf(feed: ServedRecordings, sensors: readonly string[], count: number, samples = SAMPLES): ServedRecording[] {
+      return sensors.map((sensor) => {
+        const recording = feed.begin(sensor)
+        const writer = new ProducerReferenceTimeWriter(recording.offset)
+
+        recording.add(writer.writePacket(initializationSegment(VIDEO), WALL_CLOCK))
+
+        for (let index = 0; index < count; index++) {
+          recording.add(writer.writePacket(mediaFragment({
+            decodeTime: BigInt(index * samples * SAMPLE_DURATION),
+            defaultDuration: SAMPLE_DURATION,
+            samples,
+            trackId: 1,
+          }), WALL_CLOCK))
+        }
+
+        return recording
+      })
+    }
+
+    it.each([2, 3, 4])('gives the recordings of each of %i sensors the offset of its place times a millisecond over the number recorded, which the first '
+      + 'stamp adds to its whole millisecond, and reads a time a whole number of milliseconds on from a stamp, 64 nanoseconds before it or 700 after, as '
+      + 'that stamp\'s sensor', (count) => {
+      const sensors = sensorsOf(count)
+      const feed = new ServedRecordings({
+        reporter: detachedReporter(),
+        sensors,
+      })
+      const recordings = recordingsOf(feed, sensors, 1)
+      const offsets = sensors.map((_, index) => (BigInt(index) << 32n) / (1000n * BigInt(count)))
+
+      expect(recordings.map(({ offset }) => offset)).toEqual(offsets)
+      expect(recordings.map(recording => recording.fragment(0)!.place)).toEqual(offsets.map(offset => ntpTime(WALL_CLOCK) + offset))
+
+      for (const [index, recording] of recordings.entries()) {
+        const stamp = recording.fragment(0)!.place
+
+        for (const step of [0, 4669, 298669]) {
+          for (const stray of [
+            -nanoseconds(64),
+            nanoseconds(700),
+          ]) {
+            expect(feed.sensorAt(BigInt.asUintN(64, stamp + milliseconds(step) + stray))).toBe(sensors[index])
+          }
+        }
+      }
+    })
+
+    it('finds a verdict\'s and a Start\'s fragment among the recordings of the sensor its time names, on two streams that cut on the same instants every '
+      + '4666.667 milliseconds, each hub time standing on whole milliseconds from its recording\'s first stamp, 64 nanoseconds before it, as the hubs\' do', () => {
+      const sensors = sensorsOf(2)
+      const feed = Object.assign(new ServedRecordings({
+        reporter: detachedReporter(),
+        sensors,
+      }), { holding: true })
+      // Fragments of 420000 ticks at 90 kHz, 4666.667 milliseconds, and the hub's whole milliseconds from its first Start to each fragment's: 4669 to the
+      // second, then 4667, 4666 and 4667 over and over, each 0.539 milliseconds before to 0.128 after the fragment's own place.
+      const recordings = recordingsOf(feed, sensors, 8, 140)
+      const steps = [
+        0,
+        4669,
+        4667,
+        4666,
+        4667,
+        4667,
+        4666,
+        4667,
+      ]
+      const hubTimes = (recording: ServedRecording): bigint[] => {
+        let elapsed = 0
+
+        return steps.map((step) => {
+          elapsed += step
+
+          return BigInt.asUintN(64, recording.fragment(0)!.place - nanoseconds(64) + milliseconds(elapsed))
+        })
+      }
+
+      // The second sensor's recording is the newest, which a lookup across every recording would find first for either sensor's time.
+      expect(recordings.map(recording => hubTimes(recording).map(time => feed.fragmentAt(time, 'start')))).toEqual(recordings.map(recording => steps.map((_, index) => ({
+        fragment: recording.fragment(index),
+        recording,
+      }))))
+      expect(recordings.map(recording => hubTimes(recording).map(time => feed.judged(time, true)?.recording)))
+        .toEqual(recordings.map(recording => steps.map(() => recording)))
+    })
+
+    it('names the sensor of the recording that gave up its bytes first in the store-full problem, the oldest recording\'s', () => {
+      const sensors = sensorsOf(2)
+      const { problems: alerts, reporter } = problemsOf(CAMERA)
+      const feed = Object.assign(new ServedRecordings({ reporter, sensors }), { holding: true })
+      const older = feed.begin(sensors[1])
+      const newer = feed.begin(sensors[0])
+
+      for (const packet of largeStream(3)) {
+        older.add(packet)
+      }
+
+      for (const packet of largeStream(3, { wallClock: WALL_CLOCK + 60000 })) {
+        newer.add(packet)
+      }
+
+      expect(alerts).toEqual([
+        expect.objectContaining({ kind: 'store-full', sensorUUID: sensors[1] }),
       ])
     })
   })

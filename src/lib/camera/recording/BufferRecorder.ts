@@ -55,16 +55,15 @@ const CODEC_BOXES = { audio: 'dOps', video: 'hvcC' } as const
 const OPUS_RATE = OPUS_TICKS_PER_MILLISECOND * 1000
 
 /**
- * Validates a camera's recording from its camera buffer, its shouldRecord the one member left to read, and settles it beside the camera's prebuffer and
- * each recorded tier's, the recorded sensor, the recorded tiers and the served tier the options boundary settled.
+ * Validates a camera's recording from its camera buffer, its shouldRecord the one member left to read, and settles it beside each recorded sensor the
+ * options boundary settled.
  * @param options - The block's recording option, absent when the block gives none.
- * @param recorded - The camera's prebuffer and each recorded tier's, the recorded sensor in lowercase, its recorded tiers and its served tier, as the
- * options boundary settled them.
- * @returns The camera's prebuffer and each recorded tier's, the recorded sensor in lowercase, the recorded tiers, the served tier and the shouldRecord the
- * option gives, if any.
+ * @param sensors - Each recorded sensor as the options boundary settled it, in the sensors' order: its prebuffer and each recorded tier's, its UUID in
+ * lowercase, its recorded tiers and its served tier.
+ * @returns The recorded sensors and the shouldRecord the option gives, if any.
  * @throws TypeError for a shouldRecord that is not a function.
  */
-export function validateBufferRecordingOptions(options: CameraBufferRecordingOptions = {}, recorded: NonNullable<ValidatedVideoSensors['recorded']>): BufferRecording {
+export function validateBufferRecordingOptions(options: CameraBufferRecordingOptions = {}, sensors: ValidatedVideoSensors['recorded']): BufferRecording {
   const { shouldRecord } = options
 
   if ((shouldRecord !== undefined) && (typeof shouldRecord !== 'function')) {
@@ -72,8 +71,79 @@ export function validateBufferRecordingOptions(options: CameraBufferRecordingOpt
   }
 
   return {
-    ...recorded,
+    sensors,
     shouldRecord,
+  }
+}
+
+// The recording as a sentence names it where it speaks of it as a whole: its sensor and every tier it records.
+function recordingName({ sensorUUID, tierIds }: Pick<CameraRecordingStart, 'sensorUUID' | 'tierIds'>): string {
+  const tiers = (tierIds.length === 1)
+    ? `tier ${tierIds[0]}`
+    : `tiers ${tierIds.slice(0, -1).join(', ')} and ${tierIds.at(-1)}`
+
+  return `the video ${tiers} of the video sensor "${sensorUUID}"`
+}
+
+/**
+ * The plugin's shouldRecord as every recorder of one configuration asks it, made with that configuration: whether the plugin lets a recording the library
+ * would serve open, asked on the spot with the start `recording-started` would carry, and answered true where the plugin gives no shouldRecord. False
+ * declines it, a signal goes to the open as it stands, which declines one that has aborted already and lets any other through until it aborts, and every
+ * other answer lets it through. The answer is read as a signal before it is read as a boolean. An answer that is none of true, false and an AbortSignal is
+ * the plugin's failure, reported as a plugin-failure problem once for the configuration, whichever recorder met it first, and a promise among such answers
+ * has its rejection reported as one too, which means none goes unhandled. A throw is reported as one at each call, each with its own error.
+ * @param shouldRecord - The plugin's shouldRecord, absent where the recording option gives none.
+ * @param reporter - The camera's reporter, through which each failure is the plugin's.
+ * @returns The consent each recorder of the configuration asks.
+ */
+export function recordingConsent(
+  shouldRecord: BufferRecording['shouldRecord'],
+  reporter: CameraReporter,
+): (start: CameraRecordingStart) => boolean | AbortSignal {
+  if (shouldRecord === undefined) {
+    return () => true
+  }
+
+  let answeredOtherwise = false
+
+  // The start is read before the call, which a plugin's change to the object it is handed reaches nothing of.
+  return (start) => {
+    const { sensorUUID, tierIds } = start
+    const name = recordingName(start)
+    const failure = `The shouldRecord function failed for a recording of ${name}, and HAP-NodeJS records it`
+    let answer: unknown
+
+    try {
+      answer = shouldRecord(start)
+    } catch (error) {
+      reporter.failure('plugin-failure', failure, error, { sensorUUID, tierIds })
+
+      return true
+    }
+
+    if (answer instanceof AbortSignal) {
+      return answer
+    }
+
+    if (typeof answer === 'boolean') {
+      return answer
+    }
+
+    if (!answeredOtherwise) {
+      answeredOtherwise = true
+      reporter.problem({
+        kind: 'plugin-failure',
+        level: 'error',
+        sensorUUID,
+        sentence: `The shouldRecord function answered a recording of ${name} `
+          + 'with something other than true, false or an AbortSignal, and HAP-NodeJS records it.',
+        tierIds,
+      })
+    }
+
+    reporter.rejection('plugin-failure', answer, failure, undefined, { sensorUUID, tierIds })
+
+    return true
   }
 }
 
@@ -89,18 +159,25 @@ export interface RecordedKeepers {
 }
 
 /**
- * What a camera's recorder is made with, at the camera controller, its composition root: the callbacks of its recording events, the keepers that hold
- * the recorded tiers, the reader of Motion Detected, the policy whose recording state and in-service fact drive the keepers' recording reason, the
- * recorded tiers, the served tier, the camera's prebuffer and each recorded tier's, the camera's reporter, the plugin's shouldRecord, and the lookup the
+ * What a recorded sensor's recorder is made with, at the camera controller, its composition root: the callbacks of its recording events, the keepers that
+ * hold its recorded tiers, the reader of Motion Detected, the policy whose recording state and in-service fact drive the keepers' recording reason, its
+ * sensor, its recorded tiers, its served tier, its prebuffer and each recorded tier's, the camera's reporter, the plugin's consent, and the lookup the
  * sensor's tier table, which holds the served tier's buffer, is reached through, since the tables are built after the recorder.
  */
 export interface BufferRecorderOptions {
+  /**
+   * The plugin's shouldRecord as {@link recordingConsent} makes it for the camera's configuration, asked with the start the recorder would tell of before
+   * the open is answered, once the camera is in service and, where the served tier is buffered, its buffer is ready. A signal opens the recording until it
+   * aborts, which ends it, and one that has aborted already declines it. A recording whose call stopped the recorder, the camera leaving service even for
+   * a moment, recording turned off, the camera switched off or manually disabled, or the camera reset or removed, is refused whatever the answer.
+   */
+  readonly consent: (start: CameraRecordingStart) => boolean | AbortSignal
   /**
    * Tells of a recording's end as it is decided, and of one decided while its start is told once that telling returns, a removal's alone told at once.
    */
   readonly ended: (end: CameraRecordingEnd) => void
   /**
-   * The keepers of the recorded tiers, by how each tier's stream is supplied: a buffered tier's held while the user's switch allows recording and the
+   * The keepers of the sensor's recorded tiers, by how each tier's stream is supplied: a buffered tier's held while the user's switch allows recording and the
    * camera is in service, and an on-demand tier's raised at a hub's open and held while a recording is open or Motion Detected reads raised.
    */
   readonly keepers: RecordedKeepers
@@ -115,8 +192,8 @@ export interface BufferRecorderOptions {
    */
   readonly policy: OperatingModePolicy
   /**
-   * How far back each recording reaches on the served tier, in milliseconds: the served tier's prebuffer, which is the camera's, 0 where every recorded
-   * tier is on demand.
+   * How far back each recording reaches on the served tier, in milliseconds: the served tier's prebuffer, which is the camera's, 0 where every tier the
+   * sensor records is on demand.
    */
   readonly prebuffer: number
   /**
@@ -132,19 +209,12 @@ export interface BufferRecorderOptions {
    */
   readonly sensorUUID: string
   /**
-   * The plugin's answer to whether a hub's recording opens, asked with the start the recorder would tell of before the open is answered, once the camera
-   * is in service and, where the served tier is buffered, its buffer is ready. A signal opens the recording until it aborts, which ends it, and one that
-   * has aborted already declines it. A recording whose call stopped the recorder, the camera leaving service even for a moment, recording turned off, the
-   * camera switched off or manually disabled, or the camera reset or removed, is refused whatever the answer. Absent, every such recording opens.
-   */
-  readonly shouldRecord?: (start: CameraRecordingStart) => boolean | AbortSignal
-  /**
    * Tells of a recording the recorder begins to serve.
    */
   readonly started: (start: CameraRecordingStart) => void
   /**
-   * The served tier, the best buffered recorded tier, or the best recorded tier where none is buffered, whose buffer a hub's recording is served from and
-   * which alone decides a recording.
+   * The served tier, the sensor's best buffered recorded tier, or its best recorded tier where none is buffered, whose buffer a hub's recording is served
+   * from and which alone decides a recording.
    */
   readonly served: number
   /**
@@ -158,10 +228,19 @@ export interface BufferRecorderOptions {
 }
 
 /**
- * A camera's recording from its camera buffer as its constructor settles it: the camera's prebuffer and each recorded tier's, 0 for a tier on demand, the
- * recorded sensor in lowercase, the recorded tiers, the served tier and the plugin's shouldRecord.
+ * A recorded sensor as the options boundary settles it: its prebuffer and each recorded tier's, 0 for a tier on demand, its UUID in lowercase, its
+ * recorded tiers and its served tier.
  */
-export type BufferRecording = Pick<BufferRecorderOptions, 'prebuffer' | 'prebuffers' | 'sensorUUID' | 'served' | 'shouldRecord' | 'tierIds'>
+export type RecordedSensor = Pick<BufferRecorderOptions, 'prebuffer' | 'prebuffers' | 'sensorUUID' | 'served' | 'tierIds'>
+
+/**
+ * A camera's recording from its camera buffer as its constructor settles it: each recorded sensor, in the sensors' order, and the plugin's shouldRecord,
+ * which every sensor's recorder asks.
+ */
+export interface BufferRecording {
+  readonly sensors: readonly RecordedSensor[]
+  readonly shouldRecord?: CameraBufferRecordingOptions['shouldRecord']
+}
 
 /**
  * What a video level's packet carries beside its bytes: the level's tier, and on the packet that ends its run, carrying no bytes, where the run ends on the
@@ -1111,8 +1190,8 @@ class LevelWriter implements BufferPlace {
  * sent, and the next run's first picture takes the decode time it would have held. After a run's end the recording carries on from the next keyframe the
  * buffer keeps, the lead-up a restart brings included, which means a clip can repeat video the restart hands over again and loses none, the repeat
  * standing in the clip's time like any other video. Its packets wait in a queue its iterable reads, the initialization segment first, each segment's
- * packet carrying the wall clock its first picture was taken at. The queue's octets, every video level's packets among them, are held to the camera's
- * limit on recorded video, `SERVED_RECORDINGS_CEILING`: a queue that passes it, the backlog of a hub that reads slowly, ends the recording as failed, as a
+ * packet carrying the wall clock its first picture was taken at. The queue's octets, every video level's packets among them, are held to a limit of the
+ * recording's own, `SERVED_RECORDINGS_CEILING`: a queue that passes it, the backlog of a hub that reads slowly, ends the recording as failed, as a
  * displacement of its place does, in the microtask after the turn that queued the packet, since a writer may still be inside its own step. An end the
  * recorder makes itself whose closing sent no last fragment ends its iterable with the end marker once a media segment has gone, and before any, the
  * recording waiting or opened on its initialization segment alone, with a throw naming the close's reason, which the recording stream turns into a close
@@ -1826,9 +1905,6 @@ export class BufferRecorder implements CameraRecordingDelegate, Disposable {
    * recording served from a listener of the start, and the outermost telling tells what it kept.
    */
   private hold?: CameraRecordingEnd[]
-  // Whether the plugin's shouldRecord has answered with something other than true, false or an AbortSignal, which is reported as a plugin-failure problem
-  // once for the recorder.
-  private answeredOtherwise = false
   /* How many times the recorder has stopped: at each move of the policy's `recordingInService` to false, which the camera leaving service, recording
    * turned off and the camera switched off or manually disabled each make, at a reset and at a removal. An open compares its reading before the plugin's
    * call with its reading after it, within that one call alone: a stop inside the call refuses the open whatever the plugin answered, and the count is
@@ -1849,16 +1925,6 @@ export class BufferRecorder implements CameraRecordingDelegate, Disposable {
     return this.tierName(this.options.served)
   }
 
-  // The recording as the recorder's sentences name it where they speak of it as a whole: its sensor and every tier it records.
-  private get recordingName(): string {
-    const { sensorUUID, tierIds } = this.options
-    const tiers = (tierIds.length === 1)
-      ? `tier ${tierIds[0]}`
-      : `tiers ${tierIds.slice(0, -1).join(', ')} and ${tierIds.at(-1)}`
-
-    return `the video ${tiers} of the video sensor "${sensorUUID}"`
-  }
-
   /**
    * Subscribes the policy's `recordingInService`, which at each move to false stops the recorder and then releases every recorded keeper's recording
    * reason, and raises the buffered keepers' reason at each move to true and now when the user's switch allows recording and the camera is in service
@@ -1867,8 +1933,10 @@ export class BufferRecorder implements CameraRecordingDelegate, Disposable {
    * recording's end, and every other move drops it. A keeper's raise calls the plugin's tierDemandStarted in the same turn, and a release calls what a
    * start registered, which means plugin code inside either can move `recordingInService`: each keeper is raised only while it reads true and released
    * only while it reads false, read at that keeper rather than once before the loop, which means a start that states the source away has no later keeper
-   * raised, and a listener of the recording's end that turns recording on again inside the stop has none released. It subscribes Recording Audio Active
-   * too, whose turn off ends the open recording's sound at once.
+   * raised, and a listener of the recording's end that turns recording on again inside the stop has none released. The move itself is read as it stands
+   * rather than as the value told: a camera records each sensor through a recorder of its own, each subscribed in turn, and a listener of one recorder's
+   * end can turn recording on again before the next recorder hears of the move to false. It subscribes Recording Audio Active too, whose turn off ends the
+   * open recording's sound at once.
    */
   configure(): void {
     const { keepers, policy } = this.options
@@ -1880,8 +1948,8 @@ export class BufferRecorder implements CameraRecordingDelegate, Disposable {
       }
     }
 
-    policy.subscribeDerivation('recordingInService', (allowed) => {
-      if (allowed) {
+    policy.subscribeDerivation('recordingInService', () => {
+      if (policy.recordingInService()) {
         raise()
       } else {
         this.stop(policy.recordingPublished())
@@ -1971,7 +2039,7 @@ export class BufferRecorder implements CameraRecordingDelegate, Disposable {
     // aborted already declines the open as false does, and any other the open carries to its serve.
     const start: CameraRecordingStart = { sensorUUID, streamId, tierIds }
     const stops = this.stops
-    const answer = this.pluginAllows(start)
+    const answer = this.options.consent(start)
 
     if (this.stops !== stops) {
       return this.refused(streamId, 'the recorder stopped during the plugin\'s shouldRecord')
@@ -2439,55 +2507,6 @@ export class BufferRecorder implements CameraRecordingDelegate, Disposable {
     }))
 
     return REFUSED
-  }
-
-  /* Whether the plugin lets a recording the library would serve open, by its shouldRecord where it gives one, asked on the spot: false declines it, a
-   * signal goes to the open as it stands, which declines one that has aborted already and lets any other through until it aborts, and every other answer
-   * lets it through. The answer is read as a signal before it is read as a boolean. An answer that is none of true, false and an AbortSignal is the
-   * plugin's failure, reported as a plugin-failure problem once for the recorder, and a promise among such answers has its rejection reported as one too,
-   * which means none goes unhandled. A throw is reported as one at each call, each with its own error.
-   */
-  private pluginAllows(start: CameraRecordingStart): boolean | AbortSignal {
-    const { reporter, sensorUUID, shouldRecord, tierIds } = this.options
-
-    if (shouldRecord === undefined) {
-      return true
-    }
-
-    const failure = `The shouldRecord function failed for a recording of ${this.recordingName}, and HAP-NodeJS records it`
-    let answer: unknown
-
-    try {
-      answer = shouldRecord(start)
-    } catch (error) {
-      reporter.failure('plugin-failure', failure, error, { sensorUUID, tierIds })
-
-      return true
-    }
-
-    if (answer instanceof AbortSignal) {
-      return answer
-    }
-
-    if (typeof answer === 'boolean') {
-      return answer
-    }
-
-    if (!this.answeredOtherwise) {
-      this.answeredOtherwise = true
-      reporter.problem({
-        kind: 'plugin-failure',
-        level: 'error',
-        sensorUUID,
-        sentence: `The shouldRecord function answered a recording of ${this.recordingName} `
-          + 'with something other than true, false or an AbortSignal, and HAP-NodeJS records it.',
-        tierIds,
-      })
-    }
-
-    reporter.rejection('plugin-failure', answer, failure, undefined, { sensorUUID, tierIds })
-
-    return true
   }
 
   // Why an open is declined: a stream whose head keyframe a decoder cannot read, or a buffer still filling.

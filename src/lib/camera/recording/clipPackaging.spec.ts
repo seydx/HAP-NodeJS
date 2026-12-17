@@ -176,6 +176,42 @@ describe('clipPackaging', () => {
     }
   })
 
+  it('names the video sensor a clip was taken from on the line directly after its date line, its UUID in capitals, and writes no such line for a clip '
+    + 'that names no sensor', () => {
+    const video = [
+      {
+        average: 400000,
+        peak: 450000,
+        track: ClipTrack.high,
+      },
+    ]
+    const tracks = [
+      '#EXT-X-STREAM-INF:BANDWIDTH=450000,AVERAGE-BANDWIDTH=400000',
+      'high/index.m3u8',
+      '',
+    ]
+
+    expect(multivariantPlaylist({
+      keyAttributes: KEY,
+      sealedStart: SEALED_START,
+      sensorUUID: 'd2000002-0000-4000-8000-00000000000a',
+      video,
+    })).toBe([
+      ...MULTIVARIANT_HEADER.slice(0, -1),
+      '#EXT-X-SESSION-DATA:DATA-ID="com.apple.homekit.sensor-id",VALUE="D2000002-0000-4000-8000-00000000000A"',
+      '',
+      ...tracks,
+    ].join('\n'))
+    expect(multivariantPlaylist({
+      keyAttributes: KEY,
+      sealedStart: SEALED_START,
+      video,
+    })).toBe([
+      ...MULTIVARIANT_HEADER,
+      ...tracks,
+    ].join('\n'))
+  })
+
   it('writes a stream line for each video track in the order handed, each of its own bit rates with the sound\'s added, its own picture and codecs, '
     + 'and the sound\'s codec on the first alone', () => {
     const playlist = multivariantPlaylist({

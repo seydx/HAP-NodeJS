@@ -257,6 +257,12 @@ export interface TierStream extends ResourceScope {
    */
   discontinuity(): void
   /**
+   * Sends the pictures that open each run of the stream at once while they arrive faster than they play, as the pictures a source caches up to its latest
+   * keyframe do at a start: a view catches up to live as it would on plain RTP, where the pacer otherwise paces them and holds every viewer up to a second
+   * behind the stream's arrivals. The first picture arriving at its pace or later ends it, and pacing runs on from there. Call it before the first chunk.
+   */
+  flushStartBurst(): void
+  /**
    * Fails the tier with one `stream-failed` problem on the camera's channel: every holder joined to the tier loses its hold, one still waiting on the
    * tier's start among them, and each view and each tier the library holds stays and asks for the tier again. No RTP session's Start is answered busy
    * for it, a stream failed inside the start among them. From the failure on nothing more of the stream is sent, the samples the pacer had not yet sent

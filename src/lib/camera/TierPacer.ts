@@ -156,6 +156,9 @@ export class TierPacer implements BufferPlace {
   private target?: Arrival
   private origin?: number
   private last?: Schedule
+  // Whether the pictures that open each run are sent at once while they arrive faster than they play, and whether the run in hand is still in them.
+  private flushesStartBurst = false
+  private startBurst = false
   // The one timer, unref'd, and the moment it is armed for.
   private timer?: ReturnType<typeof setTimeout>
   private armedFor = Number.POSITIVE_INFINITY
@@ -170,6 +173,15 @@ export class TierPacer implements BufferPlace {
     this.buffer = buffer
     this.demand = demand
     buffer.takePlace(this)
+  }
+
+  /**
+   * Sends the pictures that open each run at once while they arrive faster than they play, as a source's cached pictures do at its start, where the
+   * rule would pace them and hold the stream up to the ceiling behind its arrivals. Set before the run's first picture, it applies from that run on.
+   */
+  flushStartBurst(): void {
+    this.flushesStartBurst = true
+    this.startBurst ||= this.origin === undefined
   }
 
   /**
@@ -230,6 +242,7 @@ export class TierPacer implements BufferPlace {
     this.target = undefined
     this.origin = undefined
     this.last = undefined
+    this.startBurst = this.flushesStartBurst
 
     if (this.demand.consumed()) {
       this.arm(performance.now())
@@ -372,7 +385,13 @@ export class TierPacer implements BufferPlace {
 
     const lateness = arrival - (picture.time - this.origin) / 1000
     const ceiling = joinFloor(this.floor, arrival, lateness) + ADDED_DELAY_CEILING
-    const fallen = this.target === undefined
+
+    // The first picture arriving at its pace or later ends the burst, and the rule runs on from it.
+    if ((this.target !== undefined) && (lateness >= this.target.lateness)) {
+      this.startBurst = false
+    }
+
+    const fallen = (this.target === undefined) || this.startBurst
       ? lateness
       : Math.max(lateness, this.target.lateness - (arrival - this.target.at) * TARGET_FALL_PER_SECOND / 1000)
 

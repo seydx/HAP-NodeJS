@@ -1019,6 +1019,10 @@ export class TierDemand implements TierStream {
     this.reader.write(chunk)
   }
 
+  flushStartBurst(): void {
+    this.pacer.flushStartBurst()
+  }
+
   /* A mark is told to the buffer, which reads it at the stream's next sample, of whichever track, and to the pacer, whose run it ends at once: the
    * samples of a fragment the mark cuts leave in the pacer's next turn and wait on no later write. The reader holds no sample back at a mark, since
    * nothing its consumer calls throws. The next sample the buffer takes is the restart's own.

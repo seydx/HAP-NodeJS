@@ -5750,3 +5750,70 @@ describe('tierPacer', () => {
     })
   })
 })
+
+describe('a flushed start burst', () => {
+  async function delaysFlushed(arrivals: readonly (readonly [number, number] | null)[]): Promise<number[]> {
+    const { at, stream, view } = rig()
+    const { releases } = view()
+    const arrived: number[] = []
+    let decoded = 0
+    let moment = 0
+
+    stream().flushStartBurst()
+    stream().write(tierStreamInitialization())
+
+    for (const arrival of arrivals) {
+      if (arrival === null) {
+        stream().write(tierStreamInitialization())
+        decoded = 0
+        continue
+      }
+
+      const [time, length] = arrival
+
+      moment = time
+      await at(moment)
+      stream().write(fragment({
+        keyframe: decoded === 0,
+        pictureAt: decoded,
+        pictures: [length],
+      }))
+      arrived.push(moment)
+      decoded += length
+    }
+
+    await at(moment + 1000)
+
+    expect(releases).toHaveLength(arrived.length)
+
+    return releases.map(({ at: released }, index) => released - arrived[index])
+  }
+
+  it('sends a pile at once, and the picture after it at its arrival', async () => {
+    expect(await delaysFlushed([
+      ...Array.from({ length: 15 }, (_, index): [number, number] => [index, 100]),
+      [114, 100],
+    ])).toEqual(Array.from({ length: 16 }).fill(0))
+  })
+
+  it('ends the burst at the first picture arriving late, and paces the pictures after it on the rule', async () => {
+    expect(await delaysFlushed([
+      [0, 100],
+      [10, 100],
+      [20, 100],
+      [320, 100],
+      [400, 100],
+    ])).toEqual([0, 0, 0, 0, 20])
+  })
+
+  it('sends the pile of each run at once, an initialization segment opening a new one', async () => {
+    expect(await delaysFlushed([
+      [0, 100],
+      [10, 100],
+      null,
+      [1000, 100],
+      [1010, 100],
+      [1020, 100],
+    ])).toEqual([0, 0, 0, 0, 0])
+  })
+})

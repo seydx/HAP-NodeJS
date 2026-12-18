@@ -1059,6 +1059,24 @@ export enum CameraControllerEvents {
    */
   LIVE_VIEW_ENDED = 'live-view-ended',
   /**
+   * Emitted with a {@link CameraLiveViewLoss} each time a receiver report of the viewer of a live view at home raises the video packets it counts as lost,
+   * between the view's `live-view-started` and `live-view-ended` events. Each listener is called in turn and the library waits on none: a throw or a
+   * rejection is a `plugin-failure` problem on the camera's channel and the next listener is still called.
+   */
+  LIVE_VIEW_LOSS = 'live-view-loss',
+  /**
+   * Emitted with a {@link CameraLiveViewBitrateRequest} each time the viewer of a live view at home asks for another highest video bitrate than the last
+   * one it asked for, its first request among them, between the view's `live-view-started` and `live-view-ended` events. Each listener is called in turn
+   * and the library waits on none: a throw or a rejection is a `plugin-failure` problem on the camera's channel and the next listener is still called.
+   */
+  LIVE_VIEW_BITRATE_REQUEST = 'live-view-bitrate-request',
+  /**
+   * Emitted with a {@link CameraLiveViewTierChange} each time the viewer of a view from away asks another video tier for a keyframe than the last one it
+   * asked, its first request among them. Each listener is called in turn and the library waits on none: a throw or a rejection is a `plugin-failure`
+   * problem on the camera's channel and the next listener is still called.
+   */
+  LIVE_VIEW_TIER_CHANGE = 'live-view-tier-change',
+  /**
    * Emitted once with a {@link CameraSnapshotRefusal} for each snapshot a hub asks of a camera with the camera capabilities block that the library refuses
    * before its snapshot function is called, over the data stream and a resource request alike: while streaming is not allowed, while the user switched off
    * the kind of snapshot the request's reason names, while the camera is out of service, and for a width or a height that is not a positive whole number.
@@ -1167,6 +1185,200 @@ export type CameraLiveView = {
 })
 
 /**
+ * What a live view sent its viewer and what the viewer reported back, as the `live-view-ended` event tells of it. Counts are of the view's video: at home
+ * the one video stream its session sends, and from away every video tier its session sends, summed.
+ *
+ * @group Camera
+ */
+export interface CameraLiveViewStatistics {
+  /**
+   * How long the view ran, in seconds: at home from its Start's answer, from away from its offer.
+   */
+  readonly seconds: number
+  /**
+   * The milliseconds from that start to the view's first video packet, absent where none was sent.
+   */
+  readonly firstPicture?: number
+  /**
+   * The video packets sent to the viewer.
+   */
+  readonly packetsSent: number
+  /**
+   * The payload octets of those packets.
+   */
+  readonly octetsSent: number
+  /**
+   * The pictures those packets carried.
+   */
+  readonly framesSent: number
+  /**
+   * The keyframe requests the viewer sent on video, picture loss indications and full intra requests alike.
+   */
+  readonly keyframeRequests: number
+  /**
+   * The video tiers a view from away moved to, in order, as its keyframe requests named them, absent at home, where a view streams its one tier.
+   */
+  readonly tierIds?: readonly number[]
+  /**
+   * What a view from away sent on each video tier, in the order of its offer's sections, absent at home. The counts above are their sums.
+   */
+  readonly tiers?: readonly CameraLiveViewTierSent[]
+  /**
+   * What the viewer of a view at home reported back, absent from away: a home hub relays a view from away, and the receiver reports it passes on count
+   * no packet received, which tells nothing of the viewer's own connection.
+   */
+  readonly reception?: CameraLiveViewReception
+}
+
+/**
+ * What a view from away sent on one video tier.
+ *
+ * @group Camera
+ */
+export interface CameraLiveViewTierSent {
+  /**
+   * The tier.
+   */
+  readonly tierId: number
+  /**
+   * The video packets sent on it.
+   */
+  readonly packetsSent: number
+  /**
+   * The payload octets of those packets.
+   */
+  readonly octetsSent: number
+  /**
+   * The pictures those packets carried.
+   */
+  readonly framesSent: number
+}
+
+/**
+ * What the viewer of a live view at home reported back, as the view's statistics tell of it. Its receiver reports (RFC 3550 6.4) state its losses, which
+ * tell a poor connection apart from a stream that is sent badly.
+ *
+ * @group Camera
+ */
+export interface CameraLiveViewReception {
+  /**
+   * The video packets the viewer's latest receiver report counts as lost.
+   */
+  readonly packetsLost: number
+  /**
+   * The report blocks the viewer sent about the view's video. None means its RTCP never reached the camera, or it reported nothing.
+   */
+  readonly reports: number
+  /**
+   * The highest interarrival jitter the viewer reported on video, in milliseconds, 0 without a report.
+   */
+  readonly jitter: number
+  /**
+   * The mean round-trip time of the view's media, in milliseconds, from the report blocks about its video and its sound that echo a sender report of the
+   * view's, absent without one.
+   */
+  readonly roundTrip?: number
+  /**
+   * The highest bitrate the viewer asked for on video, in kbit/s, by a temporary maximum media stream bitrate request (RFC 5104 4.2.1), absent where it
+   * asked for none.
+   */
+  readonly requestedBitrate?: number
+  /**
+   * The RTCP packets the viewer sent on video, counted by kind: `sr`, `rr`, `sdes`, `bye`, `nack`, `tmmbr`, `twcc`, `pli`, `fir`, `remb` or the packet
+   * type and format of another.
+   */
+  readonly rtcp: Readonly<Record<string, number>>
+  /**
+   * What the viewer reported about the view's sound, absent without a report: the packets sent, the packets its latest report counts as lost and the
+   * report blocks.
+   */
+  readonly sound?: {
+    readonly packetsSent: number
+    readonly packetsLost: number
+    readonly reports: number
+  }
+}
+
+/**
+ * The end of a live view, as the `live-view-ended` event tells of it: the view, and its statistics, which every view the library's own engines serve
+ * carries.
+ *
+ * @group Camera
+ */
+export type CameraLiveViewEnd = CameraLiveView & {
+  /**
+   * What the view sent and what its viewer reported back.
+   */
+  readonly statistics?: CameraLiveViewStatistics
+}
+
+/**
+ * A rise in the video packets the viewer of a live view at home reports lost, as the `live-view-loss` event tells of it.
+ *
+ * @group Camera
+ */
+export type CameraLiveViewLoss = CameraLiveView & {
+  /**
+   * The video packets the viewer's latest receiver report counts as lost.
+   */
+  readonly packetsLost: number
+  /**
+   * The rise since the viewer's previous report.
+   */
+  readonly lost: number
+  /**
+   * The fraction of packets the report that rose counts lost over its own interval, from 0 to 1.
+   */
+  readonly fractionLost: number
+  /**
+   * The interarrival jitter that report states, in milliseconds.
+   */
+  readonly jitter: number
+}
+
+/**
+ * The viewer of a live view at home asking for another highest video bitrate by a temporary maximum media stream bitrate request (RFC 5104 4.2.1), as the
+ * `live-view-bitrate-request` event tells of it.
+ *
+ * @group Camera
+ */
+export type CameraLiveViewBitrateRequest = CameraLiveView & {
+  /**
+   * The bitrate asked for, in kbit/s.
+   */
+  readonly bitrate: number
+  /**
+   * The bitrate the view's video was sent at since the viewer's previous request, in kbit/s, absent at its first request.
+   */
+  readonly sentBitrate?: number
+}
+
+/**
+ * A view from away moving to another video tier, as the `live-view-tier-change` event tells of it. A viewer is sent every tier and tells the camera of
+ * no move, but it asks a tier for a keyframe before it shows it: a keyframe request naming another tier than the last one asked is read as a move.
+ *
+ * @group Camera
+ */
+export interface CameraLiveViewTierChange {
+  /**
+   * The video sensor viewed, in lowercase.
+   */
+  readonly sensorUUID: string
+  /**
+   * The identifier of the view's session.
+   */
+  readonly sessionIdentifier: string
+  /**
+   * The video tier the viewer asked a keyframe of.
+   */
+  readonly tierId: number
+  /**
+   * The video tier it asked last, absent for its first request.
+   */
+  readonly previousTierId?: number
+}
+
+/**
  * A snapshot the library refused before the snapshot function was called, as the `snapshot-refused` event tells of it.
  *
  * @group Camera
@@ -1195,7 +1407,10 @@ export declare interface CameraController {
   on(event: 'recording-started', listener: (start: CameraRecordingStart) => void): this
   on(event: 'recording-ended', listener: (end: CameraRecordingEnd) => void): this
   on(event: 'live-view-started', listener: (view: CameraLiveView) => void): this
-  on(event: 'live-view-ended', listener: (view: CameraLiveView) => void): this
+  on(event: 'live-view-ended', listener: (view: CameraLiveViewEnd) => void): this
+  on(event: 'live-view-loss', listener: (loss: CameraLiveViewLoss) => void): this
+  on(event: 'live-view-bitrate-request', listener: (request: CameraLiveViewBitrateRequest) => void): this
+  on(event: 'live-view-tier-change', listener: (change: CameraLiveViewTierChange) => void): this
   on(event: 'snapshot-refused', listener: (refusal: CameraSnapshotRefusal) => void): this
 
   emit(event: 'microphone-change', muted: boolean, volume: number): boolean
@@ -1205,7 +1420,10 @@ export declare interface CameraController {
   emit(event: 'recording-started', start: CameraRecordingStart): boolean
   emit(event: 'recording-ended', end: CameraRecordingEnd): boolean
   emit(event: 'live-view-started', view: CameraLiveView): boolean
-  emit(event: 'live-view-ended', view: CameraLiveView): boolean
+  emit(event: 'live-view-ended', view: CameraLiveViewEnd): boolean
+  emit(event: 'live-view-loss', loss: CameraLiveViewLoss): boolean
+  emit(event: 'live-view-bitrate-request', request: CameraLiveViewBitrateRequest): boolean
+  emit(event: 'live-view-tier-change', change: CameraLiveViewTierChange): boolean
   emit(event: 'snapshot-refused', refusal: CameraSnapshotRefusal): boolean
 }
 
@@ -2799,7 +3017,9 @@ export class CameraController extends EventEmitter implements SerializableContro
         delegate: streaming.delegate,
         table,
         maxSessions: streaming.maxSessions,
+        onLiveViewBitrateRequest: this.liveViewBitrateRequested,
         onLiveViewEnded: this.liveViewEnded,
+        onLiveViewLoss: this.liveViewLoss,
         onLiveViewStarted: this.liveViewStarted,
         onStreamingEnabledChange: this.streamingEnabledChanged,
         reporter,
@@ -2829,6 +3049,7 @@ export class CameraController extends EventEmitter implements SerializableContro
       sensorUUID: sensorUUID.toLowerCase(),
       onLiveViewEnded: this.liveViewEnded,
       onLiveViewStarted: this.liveViewStarted,
+      onLiveViewTierChange: this.liveViewTierChanged,
       onStreamingEnabledChange: this.streamingEnabledChanged,
     }))
   }
@@ -2871,14 +3092,27 @@ export class CameraController extends EventEmitter implements SerializableContro
     dispatchEvent(this, CameraControllerEvents.STREAMING_ENABLED_CHANGED, this.reporter, change)
   }
 
-  // The hooks every stream management tells of a live view's start and its end through, which makes each this controller's event. Each goes through the guarded
-  // dispatch, and a listener's throw never reaches the session's Start, its answer or its exit.
+  // The hooks the stream managements tell of a live view's start and its end, a view at home's losses and bitrate requests and a view from away's moves
+  // through, which makes each this controller's event. Each goes through the guarded dispatch, and a listener's throw never reaches the session's Start,
+  // its answer, its RTCP or its exit.
   private readonly liveViewStarted = (view: CameraLiveView): void => {
     dispatchEvent(this, CameraControllerEvents.LIVE_VIEW_STARTED, this.reporter, view)
   }
 
-  private readonly liveViewEnded = (view: CameraLiveView): void => {
+  private readonly liveViewEnded = (view: CameraLiveViewEnd): void => {
     dispatchEvent(this, CameraControllerEvents.LIVE_VIEW_ENDED, this.reporter, view)
+  }
+
+  private readonly liveViewLoss = (loss: CameraLiveViewLoss): void => {
+    dispatchEvent(this, CameraControllerEvents.LIVE_VIEW_LOSS, this.reporter, loss)
+  }
+
+  private readonly liveViewBitrateRequested = (request: CameraLiveViewBitrateRequest): void => {
+    dispatchEvent(this, CameraControllerEvents.LIVE_VIEW_BITRATE_REQUEST, this.reporter, request)
+  }
+
+  private readonly liveViewTierChanged = (change: CameraLiveViewTierChange): void => {
+    dispatchEvent(this, CameraControllerEvents.LIVE_VIEW_TIER_CHANGE, this.reporter, change)
   }
 
   /* The one construction of the policy, at the controller's creation and at its removal: each policy announces its field changes, recording turned on

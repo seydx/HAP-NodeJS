@@ -2,6 +2,7 @@ import type { RTCPeerConnection, RTCRtpSender } from 'werift'
 
 import type { CameraReporter } from '../diagnostics/CameraReporter.js'
 import type { FrameCutter } from '../rtp/FrameCutter.js'
+import type { ViewStatistics } from '../session/ViewStatistics.js'
 import type { StreamTierMedium, TierFrame } from '../StreamingOptions.js'
 import type { FrameConsumer, Tier, TierTable } from '../TierTable.js'
 import type { WebRTCOfferRequest } from '../WebRTCStreamManagement.js'
@@ -129,6 +130,7 @@ export type EngineStreamOptions = EngineStreamParts & EngineStreamFraming
 export interface EngineStreamCounts {
   readonly failedSends: number
   readonly frames: number
+  readonly octets: number
   readonly packets: number
 }
 
@@ -174,9 +176,14 @@ export class EngineStream implements FrameConsumer {
   readonly tier: Tier
   private readonly framing: EngineStreamFraming
   private readonly werift: Pick<Werift, 'RtpHeader' | 'RtpPacket'>
+  /**
+   * The steady time of the stream's first frame, which a view's statistics time its first picture by.
+   */
+  firstSend?: number
   private sequenceNumber = firstSequence()
   private frames = 0
   private packets = 0
+  private octets = 0
   private failedSends = 0
 
   /**
@@ -203,6 +210,7 @@ export class EngineStream implements FrameConsumer {
     return {
       failedSends: this.failedSends,
       frames: this.frames,
+      octets: this.octets,
       packets: this.packets,
     }
   }
@@ -215,6 +223,8 @@ export class EngineStream implements FrameConsumer {
    */
   take(frame: TierFrame, timestamp: number, opensRun: boolean): void {
     const { framing } = this
+
+    this.firstSend ??= performance.now()
 
     if (framing.cutter) {
       this.cut(framing.cutter, frame, timestamp, opensRun)
@@ -241,6 +251,7 @@ export class EngineStream implements FrameConsumer {
 
       this.sequenceNumber = nextSequence(this.sequenceNumber)
       this.packets++
+      this.octets += payloads[index].length
       void this.sender.sendRtp(new this.werift.RtpPacket(header, payloads[index])).catch(this.countFailedSend)
     }
   }
@@ -275,6 +286,7 @@ export class EngineStream implements FrameConsumer {
 
       this.sequenceNumber = nextSequence(this.sequenceNumber)
       this.packets++
+      this.octets += payload.length
       void this.sender.sendRtp(new this.werift.RtpPacket(header, payload)).catch(this.countFailedSend)
     }
   }
@@ -327,6 +339,14 @@ export class EngineSession {
    */
   readonly reporter: CameraReporter
   /**
+   * Told of each keyframe request of the session's viewer naming another video tier than the last one it asked, from the offer request.
+   */
+  readonly tierChanged: WebRTCOfferRequest['tierChanged']
+  /**
+   * What the session sent and the tiers its viewer moved to, from its offer on.
+   */
+  statistics?: ViewStatistics
+  /**
    * The session's WebRTC connection, once its offer has built it.
    */
   peerConnection?: RTCPeerConnection
@@ -364,7 +384,7 @@ export class EngineSession {
    * Makes a session from its offer request, reading its form from the request's HAP connection.
    * @param request - The request's identifier, sensor, HAP connection, signal and reporter.
    */
-  constructor(request: Pick<WebRTCOfferRequest, 'connection' | 'reporter' | 'sensorUUID' | 'sessionIdentifier' | 'signal'>) {
+  constructor(request: Pick<WebRTCOfferRequest, 'connection' | 'reporter' | 'sensorUUID' | 'sessionIdentifier' | 'signal' | 'tierChanged'>) {
     this.form = request.connection.isAuthenticated()
       ? 'sealed'
       : 'plain'
@@ -372,6 +392,7 @@ export class EngineSession {
     this.sessionIdentifier = request.sessionIdentifier
     this.signal = request.signal
     this.reporter = request.reporter
+    this.tierChanged = request.tierChanged
   }
 
   /**

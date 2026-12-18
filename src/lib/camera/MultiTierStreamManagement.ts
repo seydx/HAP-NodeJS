@@ -1,12 +1,20 @@
 import type { Socket, SocketType } from 'node:dgram'
 
-import type { CameraLiveView, ControllerServiceMap, StateChangeDelegate } from '../controller/index.js'
+import type {
+  CameraLiveView,
+  CameraLiveViewBitrateRequest,
+  CameraLiveViewEnd,
+  CameraLiveViewLoss,
+  ControllerServiceMap,
+  StateChangeDelegate,
+} from '../controller/index.js'
 import type { CameraMultiTierRTPStreamManagement } from '../definitions/index.js'
 import type { HAPConnection } from '../util/eventedhttp.js'
 import type { RTPStreamingControlRequest, RTPStreamingControlResponse } from './capabilities/rtpStreaming.js'
 import type { SetupEndpointsRequest, SetupEndpointsResponse } from './capabilities/setupEndpoints.js'
 import type { CameraReporter, DebugWriter } from './diagnostics/CameraReporter.js'
 import type { OperatingModePolicy, StreamingEnabledChange } from './OperatingModePolicy.js'
+import type { ReceptionReport, ViewSent } from './session/ViewStatistics.js'
 import type { MultiTierStreamingDelegate, StreamTierMedium, TalkbackSink, Talker } from './StreamingOptions.js'
 import type { Tier, TierTable } from './TierTable.js'
 
@@ -44,6 +52,7 @@ import { ConnectionSessions } from './session/ConnectionSessions.js'
 import { wireControlPoint } from './session/controlPoint.js'
 import { SessionTalkback } from './session/SessionTalkback.js'
 import { StreamingEnabledSwitch } from './session/StreamingEnabledSwitch.js'
+import { signedPacketsLost, ViewStatistics } from './session/ViewStatistics.js'
 import { PLAIN_PACKET_LIMIT, SRTPContext } from './srtp/SRTPContext.js'
 import { TierStandingJoin, viewStreamEvents } from './TierStandingJoin.js'
 
@@ -102,8 +111,22 @@ const SEQUENCE_OFFSET = 2
 // loss indication (RFC 4585 6.3.1) and the full intra request (RFC 5104 4.3.1).
 const SENDER_REPORT = 200
 const SENDER_REPORT_LENGTH = 28
+// RFC 3550 6.4.2's receiver report, whose report blocks follow its sender's SSRC, and the length of one block, which a sender report carries too.
+const RECEIVER_REPORT = 201
+const RECEIVER_REPORT_HEADER_LENGTH = 8
+const REPORT_BLOCK_LENGTH = 24
 const PAYLOAD_SPECIFIC_FEEDBACK = 206
 const KEYFRAME_FORMATS: ReadonlySet<number> = new Set([1, 4])
+// RFC 5104 4.2.1's temporary maximum media stream bitrate request, whose FCI entries follow the feedback header, each an SSRC and an exponent, a mantissa
+// and an overhead, and the receiver estimated maximum bitrate (draft-alvestrand-rmcat-remb), whose exponent and mantissa follow its identifier and count.
+const TRANSPORT_FEEDBACK = 205
+const TMMBR_FORMAT = 3
+const REMB_FORMAT = 15
+const FEEDBACK_HEADER_LENGTH = 12
+const TMMBR_ENTRY_LENGTH = 8
+const REMB_BITRATE_OFFSET = 17
+// A medium that has sent nothing, as a view's statistics read it.
+const NOTHING_SENT: ViewSent = { frames: 0, octets: 0, packets: 0 }
 
 // The one suite the multi-tier service supports (the HomeKit Secure Video compatibility guide, section 3.6), as Supported RTP Configuration advertises it.
 const SUPPORTED_RTP_CONFIGURATION = encodeSupportedRTPConfiguration([SRTPCryptoSuites.AES_CM_128_HMAC_SHA1_80])
@@ -128,9 +151,17 @@ export interface MultiTierStreamManagementOptions {
    */
   maxSessions: number
   /**
-   * Called once for each session whose view started, as its disposal opens, in the exit's own turn.
+   * Called for each bitrate request of a streaming session's controller that differs from its last one.
    */
-  onLiveViewEnded?: (view: CameraLiveView) => void
+  onLiveViewBitrateRequest?: (request: CameraLiveViewBitrateRequest) => void
+  /**
+   * Called once for each session whose view started, as its disposal opens, in the exit's own turn, with the view's statistics.
+   */
+  onLiveViewEnded?: (view: CameraLiveViewEnd) => void
+  /**
+   * Called for each receiver report of a streaming session's controller that raises the video packets it counts as lost.
+   */
+  onLiveViewLoss?: (loss: CameraLiveViewLoss) => void
   /**
    * Called once for each session whose Start is answered with success, as it is answered.
    */
@@ -173,9 +204,12 @@ interface MultiTierSessionContext {
   readonly talkbackStarted: (talker: Talker) => TalkbackSink | undefined
   readonly speakerMuted: () => boolean
   readonly reporter: CameraReporter
-  // The video sensor the sessions view, in lowercase, and the hook a streaming session's disposal tells of its view's end through.
+  // The video sensor the sessions view, in lowercase, the hook a streaming session's disposal tells of its view's end through, and the hooks its
+  // controller's reports of a rising loss and its changed bitrate requests go to.
   readonly sensorUUID: string
-  readonly liveViewEnded?: (view: CameraLiveView) => void
+  readonly liveViewEnded?: (view: CameraLiveViewEnd) => void
+  readonly liveViewLoss?: (loss: CameraLiveViewLoss) => void
+  readonly liveViewBitrateRequest?: (request: CameraLiveViewBitrateRequest) => void
 }
 
 // One medium of a session: its socket, connected to the controller, the context protecting what the accessory sends, the context unprotecting what the
@@ -198,9 +232,22 @@ interface SessionHold {
 
 type MasterKeyAndSalt = Pick<SetupEndpointsRequest['videoSRTPParameters'], 'masterKey' | 'masterSalt'>
 
-// Walks a compound RTCP packet (RFC 3550 6.1), answering whether any of its packets asks for a keyframe, or undefined for one whose lengths do not tile it.
-function asksForKeyframe(packet: Buffer, length: number): boolean | undefined {
+// What a compound RTCP packet carries, as a session reads it: whether any of its packets asks for a keyframe, the report blocks of its sender and receiver
+// reports, the bitrates it asks for and the type and format of each of its packets.
+interface ControlPacket {
+  readonly keyframe: boolean
+  readonly reports: readonly ReceptionReport[]
+  readonly bitrates: readonly number[]
+  readonly kinds: readonly (readonly [type: number, format: number])[]
+}
+
+// Walks a compound RTCP packet (RFC 3550 6.1), or answers undefined for one whose lengths do not tile it. A report whose blocks run past its own length is
+// read up to its last whole block, and a bitrate request up to its last whole entry.
+function readControl(packet: Buffer, length: number): ControlPacket | undefined {
   let keyframe = false
+  const reports: ReceptionReport[] = []
+  const bitrates: number[] = []
+  const kinds: [number, number][] = []
 
   for (let offset = 0; offset < length;) {
     if (length - offset < 4 || packet[offset] >> 6 !== 2) {
@@ -213,14 +260,46 @@ function asksForKeyframe(packet: Buffer, length: number): boolean | undefined {
       return undefined
     }
 
-    if (packet[offset + 1] === PAYLOAD_SPECIFIC_FEEDBACK && KEYFRAME_FORMATS.has(packet[offset] & 0x1F)) {
+    const type = packet[offset + 1]
+    const format = packet[offset] & 0x1F
+
+    kinds.push([type, format])
+
+    if (type === PAYLOAD_SPECIFIC_FEEDBACK && KEYFRAME_FORMATS.has(format)) {
       keyframe = true
+    } else if (type === TRANSPORT_FEEDBACK && format === TMMBR_FORMAT) {
+      for (let entry = offset + FEEDBACK_HEADER_LENGTH; entry + TMMBR_ENTRY_LENGTH <= end; entry += TMMBR_ENTRY_LENGTH) {
+        const field = packet.readUInt32BE(entry + 4)
+
+        bitrates.push(((field >>> 9) & 0x1FFFF) * 2 ** (field >>> 26))
+      }
+    } else if (type === PAYLOAD_SPECIFIC_FEEDBACK && format === REMB_FORMAT && offset + REMB_BITRATE_OFFSET + 3 <= end) {
+      const exponent = packet[offset + REMB_BITRATE_OFFSET] >> 2
+      const mantissa = packet.readUIntBE(offset + REMB_BITRATE_OFFSET, 3) & 0x3FFFF
+
+      bitrates.push(mantissa * 2 ** exponent)
+    } else if (type === SENDER_REPORT || type === RECEIVER_REPORT) {
+      const first = offset + (type === SENDER_REPORT
+        ? SENDER_REPORT_LENGTH
+        : RECEIVER_REPORT_HEADER_LENGTH)
+
+      for (let index = 0, block = first; index < (packet[offset] & 0x1F) && block + REPORT_BLOCK_LENGTH <= end; index++, block += REPORT_BLOCK_LENGTH) {
+        reports.push({
+          fractionLost: packet[block + 4],
+          highestSequence: packet.readUInt32BE(block + 8),
+          dlsr: packet.readUInt32BE(block + 20),
+          jitter: packet.readUInt32BE(block + 12),
+          lsr: packet.readUInt32BE(block + 16),
+          packetsLost: signedPacketsLost(packet.readUIntBE(block + 5, 3)),
+          ssrc: packet.readUInt32BE(block),
+        })
+      }
     }
 
     offset = end
   }
 
-  return keyframe
+  return { bitrates, keyframe, kinds, reports }
 }
 
 // The accessory's own master key and salt for one medium of a session, fresh from the system's random source.
@@ -283,6 +362,9 @@ class TierSender {
   readonly session: MultiTierSession
   packets = 0
   octets = 0
+  frames = 0
+  // The steady time of the sender's first packet, which a view's statistics time its first picture by.
+  firstSend?: number
   private readonly medium: SessionMedium
   private readonly payloadType: number
   private readonly clockRate: number
@@ -342,8 +424,11 @@ class TierSender {
 
     this.packets++
     this.octets += octets
+    // the marker closes a picture (RFC 7798 4.1)
+    this.frames += packet[1] >> 7
     this.lastTimestamp = packet.readUInt32BE(4)
     this.lastSendTime = now
+    this.firstSend ??= now
 
     return true
   }
@@ -433,6 +518,8 @@ class MultiTierSession implements AsyncDisposable {
   private failedSends = 0
 
   private videoTier = 0
+  // What the view sent and what its controller reported back, from the session's Start on.
+  private statistics?: ViewStatistics
   // The standing join a successful Start made of the session's video tier for its picture, whose hold as it stands a keyframe request goes to until the
   // session leaves.
   private picture?: TierStandingJoin
@@ -526,6 +613,16 @@ class MultiTierSession implements AsyncDisposable {
     this.state = 'streaming'
     this.videoTier = videoTier
     this.controllerSSRCs = ssrcs
+    this.statistics = new ViewStatistics(CLOCK_RATES.video, {
+      bitrate: request => this.context.liveViewBitrateRequest?.({
+        ...this.liveView,
+        ...request,
+      }),
+      loss: loss => this.context.liveViewLoss?.({
+        ...this.liveView,
+        ...loss,
+      }),
+    })
     this.picture = joined.picture
     this.stack.defer(() => {
       this.picture = undefined
@@ -597,7 +694,12 @@ class MultiTierSession implements AsyncDisposable {
     this.controller.abort()
 
     if (this.state === 'streaming') {
-      this.context.liveViewEnded?.(this.liveView)
+      const sender = this.media.video.sender
+
+      this.context.liveViewEnded?.({
+        ...this.liveView,
+        statistics: this.statistics?.statistics(sender ?? NOTHING_SENT, false, this.media.audio.sender?.packets),
+      })
     }
 
     await this.stack.disposeAsync()
@@ -607,8 +709,9 @@ class MultiTierSession implements AsyncDisposable {
    * it carries, which ends a session whose controller sends none for the window, whether or not a report came before. A picture loss indication or a
    * full intra request on the video socket goes to the hold of the session's standing join of its picture's tier as it stands, whose demand answers it
    * for this session alone, from the camera buffer where it keeps a keyframe released, and writes one debug event with what it came to, a session whose
-   * join is lost or has gone reading as stopped. RTP on the audio socket is the controller's talkback, which goes to its own method and never touches the
-   * liveness window, and RTP on the video socket is dropped.
+   * join is lost or has gone reading as stopped. The report blocks on the video socket about the session's own video SSRC and each keyframe request there
+   * go to the view's statistics. RTP on the audio socket is the controller's talkback, which goes to its own method and never touches the liveness window,
+   * and RTP on the video socket is dropped.
    */
   private receive(medium: StreamTierMedium, datagram: Buffer): void {
     if (datagram.length < 2) {
@@ -648,9 +751,9 @@ class MultiTierSession implements AsyncDisposable {
 
     this.touchLiveness()
 
-    const keyframe = asksForKeyframe(this.rtcp, length)
+    const control = readControl(this.rtcp, length)
 
-    if (keyframe === undefined) {
+    if (control === undefined) {
       this.context.reporter.debug(MULTI_TIER_DEBUG, 'rtcp-malformed', () => ({
         medium,
         sentence: `Multi-tier session ${this.sessionIdentifier} drops a malformed ${medium} RTCP packet.`,
@@ -659,8 +762,34 @@ class MultiTierSession implements AsyncDisposable {
       return
     }
 
-    if (keyframe && medium === 'video') {
+    if (medium !== 'video') {
+      for (const report of control.reports) {
+        if (report.ssrc === this.media.audio.ssrc) {
+          this.statistics?.soundReport(report)
+        }
+      }
+
+      return
+    }
+
+    for (const [type, format] of control.kinds) {
+      this.statistics?.rtcp(type, format)
+    }
+
+    for (const report of control.reports) {
+      if (report.ssrc === this.media.video.ssrc) {
+        this.statistics?.report(report)
+      }
+    }
+
+    for (const bitrate of control.bitrates) {
+      this.statistics?.bitrateRequested(bitrate, this.media.video.sender?.octets ?? 0)
+    }
+
+    if (control.keyframe) {
       const outcome = this.picture?.hold?.answerKeyframeRequest() ?? 'stopped'
+
+      this.statistics?.keyframeRequested()
 
       this.context.reporter.debug(MULTI_TIER_DEBUG, 'keyframe-request', () => ({
         outcome,
@@ -786,7 +915,18 @@ export class MultiTierStreamManagement {
    * @param service - A saved service to adopt, which keeps its Streaming Enabled.
    */
   constructor(options: MultiTierStreamManagementOptions, policy: OperatingModePolicy, service?: CameraMultiTierRTPStreamManagement) {
-    const { delegate, maxSessions, onLiveViewEnded, onLiveViewStarted, onStreamingEnabledChange, reporter, speakerMuted, table } = options
+    const {
+      delegate,
+      maxSessions,
+      onLiveViewBitrateRequest,
+      onLiveViewEnded,
+      onLiveViewLoss,
+      onLiveViewStarted,
+      onStreamingEnabledChange,
+      reporter,
+      speakerMuted,
+      table,
+    } = options
     const { audioStreamTiers, videoStreamTiers } = table.streamTiers
 
     this.policy = policy
@@ -802,6 +942,8 @@ export class MultiTierStreamManagement {
       reporter,
       sensorUUID: this.sensorUUID,
       liveViewEnded: onLiveViewEnded,
+      liveViewLoss: onLiveViewLoss,
+      liveViewBitrateRequest: onLiveViewBitrateRequest,
     }
     this.debug = reporter.writer(MULTI_TIER_DEBUG)
     this.payloadTypes = { video: videoStreamTiers.payloadType, audio: audioStreamTiers.payloadType }

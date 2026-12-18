@@ -1,5 +1,6 @@
 import type { RTCDtlsTransport, RTCPeerConnection, RTCPeerConnectionConfig, RTCRtpTransceiver } from 'werift'
 
+import type { CameraLiveViewStatistics } from '../../controller/CameraController.js'
 import type { VideoStreamTier } from '../capabilities/streamTiers.js'
 import type { SFrameKeyData } from '../capabilities/webrtc.js'
 import type { CameraReporter } from '../diagnostics/CameraReporter.js'
@@ -25,7 +26,10 @@ import { randomBytes } from 'node:crypto'
 import { counted } from '../../util/counted.js'
 import { inspectInline } from '../diagnostics/debugChannels.js'
 import { FrameCutter } from '../rtp/FrameCutter.js'
+import { CLOCK_RATES } from '../rtp/RTPClock.js'
 import { SessionTalkback } from '../session/SessionTalkback.js'
+import { settleWithin } from '../session/settleWithin.js'
+import { ViewStatistics } from '../session/ViewStatistics.js'
 import { TierStandingJoin, viewStreamEvents } from '../TierStandingJoin.js'
 import { CALL_TIMEOUT, CONNECT_TIMEOUT, ENGINE_DEBUG, ENGINE_PACKET_SIZE, EngineSession, EngineStream, settleWerift } from './EngineSession.js'
 import { describeShape, dropMDNSCandidates, isMDNSCandidate, retransmissionSSRCs, writeTierRestrictions } from './sessionDescription.js'
@@ -38,6 +42,9 @@ import { loadWerift } from './werift.js'
 // The offer's budget, from createOffer's entry over the werift load, the connection's build, werift's own offer, which makes the session's certificate,
 // and the gather. HAP answers a pending write with a timeout after about nine seconds. The offer settles well inside that window.
 const OFFER_TIMEOUT = 5 * 1000
+
+// How long an offer waits on its delegate's viewBitrates, which runs alongside the gather: a slow answer delays the offer by little more than this.
+const VIEW_BITRATES_TIMEOUT = 1000
 
 // The most connections an offer builds while a sender's SSRC shares its low sixteen bits with another's, which a viewer reads as a stream's identifier.
 // SSRCs drawn at random share them rarely. A second build is rare, and an offer still drawing shared bits at the bound fails rather than build on, since
@@ -170,6 +177,71 @@ function configuration(werift: Werift, table: TierTable, form: EngineSessionForm
 // Whether every SSRC of a build differs from the others in its low sixteen bits.
 function lowBitsDiffer(transceivers: readonly TierTransceiver[]): boolean {
   return new Set(transceivers.map(({ transceiver }) => transceiver.sender.ssrc & SSRC_LOW_BITS)).size === transceivers.length
+}
+
+/* Asks the delegate of a session's sensor for the bitrate each tier states in the session's offer, within the view bitrate bound and the offer's cut, and
+ * answers it in whole kbps by the tier's ID for each tier the answer gives a positive, finite number for. A delegate without viewBitrates, a call that throws,
+ * rejects or answers no Map and one that does not answer in time leave every tier at its own bitrate: the throw and the rejection are each a plugin-failure
+ * problem through the reporter's rejection, and an answer that is no Map is one of its own.
+ */
+async function viewBitrates(table: TierTable, session: EngineSession, cut: AbortSignal): Promise<ReadonlyMap<number, number>> {
+  const { delegate } = table.audioTier.context
+  const { reporter, sensorUUID, sessionIdentifier } = session
+
+  if (!delegate.viewBitrates) {
+    return new Map()
+  }
+
+  const signal = AbortSignal.any([
+    cut,
+    AbortSignal.timeout(VIEW_BITRATES_TIMEOUT),
+  ])
+  const pending = (async () => delegate.viewBitrates!(sensorUUID, sessionIdentifier, signal))()
+
+  reporter.rejection('plugin-failure', pending, `The viewBitrates function failed for WebRTC session ${sessionIdentifier}`, signal, { sensorUUID })
+
+  const settled = await settleWithin(pending, signal)
+
+  if (settled && !(settled.value instanceof Map)) {
+    reporter.problem({
+      kind: 'plugin-failure',
+      level: 'warning',
+      sensorUUID,
+      sentence: `The viewBitrates function answered no Map for WebRTC session ${sessionIdentifier}, which states every tier at its own bitrate.`,
+    })
+
+    return new Map()
+  }
+
+  const stated = new Map<number, number>()
+
+  for (const [tierId, kbps] of settled?.value ?? []) {
+    if (Number.isFinite(kbps) && kbps > 0) {
+      stated.set(tierId, Math.ceil(kbps))
+    }
+  }
+
+  reporter.debug(ENGINE_DEBUG, 'bitrates-stated', () => {
+    const told = Array.from(stated, ([tierId, kbps]) => `tier ${tierId} at ${kbps} kbps`).join(', ') || 'no tier'
+
+    return {
+      sentence: settled
+        ? `WebRTC session ${sessionIdentifier} states ${told} by its delegate's answer, and every other tier at its own bitrate.`
+        : `WebRTC session ${sessionIdentifier} states every tier at its own bitrate: its delegate's viewBitrates gave no answer within a second.`,
+      sessionIdentifier,
+      stated: Object.fromEntries(stated),
+    }
+  })
+
+  return stated
+}
+
+// The offer's layers with each tier the delegate stated a bitrate for carrying that bitrate in place of its own.
+function statedLayers(layers: ReadonlyMap<string, VideoStreamTier>, stated: ReadonlyMap<number, number>): ReadonlyMap<string, VideoStreamTier> {
+  return new Map(Array.from(layers, ([rid, tier]) => [
+    rid,
+    { ...tier, targetAverageBitrate: stated.get(tier.identifier) ?? tier.targetAverageBitrate },
+  ]))
 }
 
 /* Builds a session's connection: a send-only video transceiver for each offered tier, in the order the sensor's services advertise them, the tier's rid
@@ -375,15 +447,18 @@ export class WebRTCEngine implements WebRTCStreamEngine {
    * carries no key.
    */
   async createOffer(request: WebRTCOfferRequest): Promise<WebRTCOffer> {
-    const { connection, options, reporter, sensorUUID, sessionIdentifier, signal } = request
+    const { connection, options, reporter, sensorUUID, sessionIdentifier, signal, tierChanged } = request
     const session = new EngineSession({
       connection,
       reporter,
       sensorUUID,
       sessionIdentifier,
       signal,
+      tierChanged,
     })
     const call = sessionCall(session, 'offer', OFFER_TIMEOUT)
+
+    session.statistics = new ViewStatistics(CLOCK_RATES.video)
 
     this.sessions.set(sessionIdentifier, session)
 
@@ -400,6 +475,8 @@ export class WebRTCEngine implements WebRTCStreamEngine {
     if (!table) {
       throw new Error(`WebRTC session ${sessionIdentifier} streams from the video sensor "${sensorUUID}", which has no stream tiers, and its offer fails.`)
     }
+
+    const statedBitrates = viewBitrates(table, session, call.cut)
 
     // Whether the session reads its viewer's voice from its audio section, read once for the offer: a plain session of a sensor whose delegate takes
     // talkback, which offers that section two-way and makes its reader here.
@@ -490,7 +567,7 @@ export class WebRTCEngine implements WebRTCStreamEngine {
       }
     })
 
-    const sdpOffer = writeTierRestrictions(sdp, layers)
+    const sdpOffer = writeTierRestrictions(sdp, statedLayers(layers, await statedBitrates))
 
     return sframeConfiguration
       ? { sdpOffer, additionalCandidates: [], sframeConfiguration }
@@ -671,6 +748,41 @@ export class WebRTCEngine implements WebRTCStreamEngine {
         zeroed: zeroed.length,
       }
     })
+  }
+
+  /**
+   * What a session sent from its offer on: the video packets, octets and pictures of every video stream it sends, each and summed, its first picture, the
+   * earliest of those streams' first frames, its keyframe requests and the tiers its viewer moved to. A session that never connected sent nothing.
+   * @param sessionIdentifier - The session's identifier.
+   * @returns The statistics, or undefined for a session the engine does not hold.
+   */
+  statistics(sessionIdentifier: string): CameraLiveViewStatistics | undefined {
+    const session = this.sessions.get(sessionIdentifier)
+
+    if (!session?.statistics) {
+      return undefined
+    }
+
+    const video = session.streams.filter(({ medium }) => medium === 'video')
+    const firstSends = video.flatMap(({ firstSend }) => (firstSend === undefined)
+      ? []
+      : [firstSend])
+    const tiers = video.map(({ counts, tier }) => ({
+      tierId: tier.tierId,
+      packetsSent: counts.packets,
+      octetsSent: counts.octets,
+      framesSent: counts.frames,
+    }))
+
+    return session.statistics.statistics({
+      frames: tiers.reduce((sum, { framesSent }) => sum + framesSent, 0),
+      octets: tiers.reduce((sum, { octetsSent }) => sum + octetsSent, 0),
+      packets: tiers.reduce((sum, { packetsSent }) => sum + packetsSent, 0),
+      ...(firstSends.length > 0 && {
+        firstSend: Math.min(...firstSends),
+      }),
+      tiers,
+    }, true)
   }
 
   /**
@@ -986,6 +1098,13 @@ export class WebRTCEngine implements WebRTCStreamEngine {
       if (medium === 'video') {
         const requests = stream.sender.onKeyFrameRequest.subscribe(guarded(session, 'a keyframe request', () => {
           const outcome = standing.hold?.answerKeyframeRequest() ?? 'stopped'
+          const move = session.statistics?.moved(tier.tierId)
+
+          session.statistics?.keyframeRequested()
+
+          if (move?.moved) {
+            session.tierChanged?.(tier.tierId, move.previousTierId)
+          }
 
           session.reporter.debug(ENGINE_DEBUG, 'keyframe-request', () => ({
             outcome,

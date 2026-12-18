@@ -6,7 +6,14 @@ import type { SampleFixture, WrittenFrame } from '../../test-utils/mp4Fixtures.j
 import type { RTPVectorStream } from '../../test-utils/rtpVectors.js'
 import type { Deferred } from '../../test-utils/settle.js'
 import type { KeepingSink } from '../../test-utils/talkbackSink.js'
-import type { CameraControllerServiceMap, CameraLiveView, CameraRecordingEnd } from '../controller/index.js'
+import type {
+  CameraControllerServiceMap,
+  CameraLiveView,
+  CameraLiveViewBitrateRequest,
+  CameraLiveViewEnd,
+  CameraLiveViewLoss,
+  CameraRecordingEnd,
+} from '../controller/index.js'
 import type { AccessoryInformation, CameraGlobalOperatingMode, CameraMultiTierRTPStreamManagement } from '../definitions/index.js'
 import type { AsyncDisposableStack } from '../util/asyncDisposableStack.js'
 import type { HAPConnection } from '../util/eventedhttp.js'
@@ -91,6 +98,7 @@ import { HDSProtocolError, HDSProtocolSpecificErrorReason } from '../datastream/
 import { HAPHTTPCode, HAPStatus } from '../HAPServer.js'
 import { AccessoryInfo, PermissionTypes } from '../model/AccessoryInfo.js'
 import { Service, ServiceEventTypes } from '../Service.js'
+import { ntpTime } from '../util/ntp.js'
 import { awaitEventOnce } from '../util/promise-utils.js'
 import * as uuid from '../util/uuid.js'
 import { TierBuffer } from './buffer/CameraBuffer.js'
@@ -550,6 +558,39 @@ function reports(from: Endpoint, answer: Prepared): () => Promise<void> {
 }
 
 // A plain talkback packet as a controller sends it: by default the fixture's audio payload type, 110, and the SSRC the controller's Start names for audio.
+// A receiver report from the controller's video SSRC with one report block about the SSRC given (RFC 3550 6.4.2).
+function receiverReport(ssrc: number, fractionLost: number, packetsLost: number, highestSequence: number, jitter: number, lsr = 0, dlsr = 0): Buffer {
+  const report = Buffer.alloc(32)
+
+  report[0] = 0x81
+  report[1] = 201
+  report.writeUInt16BE(7, 2)
+  report.writeUInt32BE(CONTROLLER_SSRCS.video, 4)
+  report.writeUInt32BE(ssrc, 8)
+  report[12] = fractionLost
+  report.writeUIntBE(packetsLost & 0xFFFFFF, 13, 3)
+  report.writeUInt32BE(highestSequence, 16)
+  report.writeUInt32BE(jitter, 20)
+  report.writeUInt32BE(lsr, 24)
+  report.writeUInt32BE(dlsr, 28)
+
+  return report
+}
+
+// A temporary maximum media stream bitrate request (RFC 5104 4.2.1) with one entry: the SSRC, then the exponent, the mantissa and the overhead.
+function bitrateRequest(ssrc: number, exponent: number, mantissa: number): Buffer {
+  const request = Buffer.alloc(20)
+
+  request[0] = 0x83
+  request[1] = 205
+  request.writeUInt16BE(4, 2)
+  request.writeUInt32BE(CONTROLLER_SSRCS.video, 4)
+  request.writeUInt32BE(ssrc, 12)
+  request.writeUInt32BE(((exponent << 26) | (mantissa << 9) | 40) >>> 0, 16)
+
+  return request
+}
+
 function talkbackPacket(sequence: number, { payloadType = 110, ssrc = CONTROLLER_SSRCS.audio } = {}): Buffer {
   const packet = rtpPacket(sequence, 40)
   packet[1] = payloadType
@@ -3096,6 +3137,126 @@ describe('multiTierStreamManagement', () => {
       ])
       expect(opened.subarray(12)).toEqual(live.subarray(12))
       expect(await end(service, connection, answer.sessionIdentifier)).toBe(RTPStreamingStatus.SUCCESS)
+    })
+
+    it('tells of each receiver report that raises the video packets lost on the session\'s own SSRC, and ends the view with its statistics', async () => {
+      vi.useFakeTimers({
+        toFake: ['setTimeout', 'clearTimeout', 'performance'],
+      })
+      fakeTimeoutSignals()
+      const unprotect = vi.spyOn(SRTPContext.prototype, 'unprotectRTCP')
+      const losses = vi.fn<(loss: CameraLiveViewLoss) => void>()
+      const ends = vi.fn<(view: CameraLiveViewEnd) => void>()
+      const bitrates = vi.fn<(request: CameraLiveViewBitrateRequest) => void>()
+      const { delegate, service } = harness({ onLiveViewBitrateRequest: bitrates, onLiveViewEnded: ends, onLiveViewLoss: losses })
+      const from = await endpoint()
+      const connection = buildEmitterConnection()
+      const answer = await streaming(service, connection, from)
+      const reference = new ReferenceSRTP(CONTROLLER_KEYS.video)
+      const view = {
+        sensorUUID: SENSOR_UUID.toLowerCase(),
+        sessionIdentifier: answer.sessionIdentifier,
+        tierId: 1,
+        where: 'home',
+      }
+
+      writeTierFrame(streamOf(delegate), 'video', keyframeWithSets(sliceFrame(300)))
+      await vi.advanceTimersByTimeAsync(0)
+      await until(() => unprotected(answer, from, 'video').length === 1)
+
+      // A block before the first packet arrives reads no sequence and one names another SSRC: neither counts. A report that loses nothing more tells
+      // of nothing. The last report echoes a sender report written 50 ms before it, held 20 ms by the viewer: a round trip of at least 30 ms.
+      const now = Number((ntpTime(Date.now()) >> 16n) & 0xFFFFFFFFn)
+      const reports = [
+        receiverReport(answer.videoSSRC, 0, 1, 0, 0),
+        receiverReport(0x11223344, 255, 50, 1000, 0),
+        receiverReport(answer.videoSSRC, 64, 5, 1000, 900),
+        receiverReport(answer.videoSSRC, 0, 5, 1100, 450),
+        receiverReport(answer.videoSSRC, 32, 8, 1200, 1800, (now - 3277) >>> 0, 1311),
+        Buffer.from(PICTURE_LOSS, 'hex'),
+        bitrateRequest(answer.videoSSRC, 4, 75000),
+      ]
+
+      for (const [index, report] of reports.entries()) {
+        sendDatagram(from, answer, 'video', reference.protectRTCP(report))
+        await until(() => unprotect.mock.calls.length === index + 1)
+      }
+
+      // Half a second on, a request for the same bitrate tells of nothing, and one for less tells of the video sent since the last: none.
+      await vi.advanceTimersByTimeAsync(500)
+
+      for (const [index, request] of [
+        bitrateRequest(answer.videoSSRC, 4, 75000),
+        bitrateRequest(answer.videoSSRC, 3, 75000),
+      ].entries()) {
+        sendDatagram(from, answer, 'video', reference.protectRTCP(request))
+        await until(() => unprotect.mock.calls.length === reports.length + index + 1)
+      }
+
+      // The sound's reports come on its own socket and are kept apart from the video's.
+      sendDatagram(from, answer, 'audio', new ReferenceSRTP(CONTROLLER_KEYS.audio).protectRTCP(receiverReport(answer.audioSSRC, 0, 3, 500, 0)))
+      await until(() => unprotect.mock.calls.length === reports.length + 3)
+
+      expect(bitrates.mock.calls).toStrictEqual([
+        [
+          { ...view, bitrate: 1200 },
+        ],
+        [
+          { ...view, bitrate: 600, sentBitrate: 0 },
+        ],
+      ])
+      expect(losses.mock.calls).toStrictEqual([
+        [
+          {
+            ...view,
+            fractionLost: 0.25,
+            jitter: 10,
+            lost: 5,
+            packetsLost: 5,
+          },
+        ],
+        [
+          {
+            ...view,
+            fractionLost: 0.125,
+            jitter: 20,
+            lost: 3,
+            packetsLost: 8,
+          },
+        ],
+      ])
+      expect(await end(service, connection, answer.sessionIdentifier)).toBe(RTPStreamingStatus.SUCCESS)
+      expect(ends.mock.calls).toStrictEqual([
+        [
+          {
+            ...view,
+            statistics: {
+              seconds: expect.any(Number),
+              firstPicture: expect.any(Number),
+              packetsSent: expect.any(Number),
+              octetsSent: expect.any(Number),
+              framesSent: 1,
+              keyframeRequests: 1,
+              reception: {
+                packetsLost: 8,
+                reports: 3,
+                jitter: 20,
+                roundTrip: expect.any(Number),
+                requestedBitrate: 1200,
+                rtcp: { pli: 1, rr: 5, tmmbr: 3 },
+                sound: {
+                  packetsSent: expect.any(Number),
+                  packetsLost: 3,
+                  reports: 1,
+                },
+              },
+            },
+          },
+        ],
+      ])
+      expect(ends.mock.calls[0][0].statistics?.reception?.roundTrip).toBeGreaterThanOrEqual(30)
+      expect(ends.mock.calls[0][0].statistics?.reception?.roundTrip).toBeLessThan(1000)
+      expect(ends.mock.calls[0][0].statistics?.packetsSent).toBeGreaterThanOrEqual(1)
     })
 
     it('sends a view of another tier no sound of the sound tier while the camera\'s Microphone is muted, no consumer taking that tier\'s picture, and its '
@@ -7187,9 +7348,28 @@ describe('multiTierStreamManagement', () => {
       // A second Start of the streaming session is refused and tells of nothing.
       expect(await start(service, connection, answer.sessionIdentifier, 2)).toBe(RTPStreamingStatus.ERROR)
       expect(await end(service, connection, answer.sessionIdentifier)).toBe(RTPStreamingStatus.SUCCESS)
+      // No frame was sent and no report came, and a view at home lists no moves.
       expect(events).toStrictEqual([
         ['started', view],
-        ['ended', view],
+        [
+          'ended',
+          {
+            ...view,
+            statistics: {
+              seconds: expect.any(Number),
+              packetsSent: 0,
+              octetsSent: 0,
+              framesSent: 0,
+              keyframeRequests: 0,
+              reception: {
+                packetsLost: 0,
+                reports: 0,
+                jitter: 0,
+                rtcp: {},
+              },
+            },
+          },
+        ],
       ])
 
       await settle()
@@ -7205,7 +7385,7 @@ describe('multiTierStreamManagement', () => {
       const connection = buildEmitterConnection()
       const base = udpSockets()
       const answer = await streaming(service, connection, from)
-      const ended = vi.fn<(view: CameraLiveView) => void>()
+      const ended = vi.fn<(view: CameraLiveViewEnd) => void>()
       camera.on(CameraControllerEvents.LIVE_VIEW_ENDED, ended)
 
       camera.handleControllerRemoved()
@@ -7215,6 +7395,10 @@ describe('multiTierStreamManagement', () => {
           {
             sensorUUID: SENSOR_UUID.toLowerCase(),
             sessionIdentifier: answer.sessionIdentifier,
+            statistics: expect.objectContaining({
+              packetsSent: 0,
+              reception: expect.objectContaining({ reports: 0 }),
+            }),
             tierId: 1,
             where: 'home',
           },

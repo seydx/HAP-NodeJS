@@ -431,6 +431,7 @@ describe('webRTCStreamManagement', () => {
         connection,
         signal: expect.any(AbortSignal),
         reporter: REPORTER,
+        tierChanged: expect.any(Function),
       })
       expect(activeSessions(service)).toBe(0)
     })
@@ -454,6 +455,7 @@ describe('webRTCStreamManagement', () => {
         connection,
         signal: expect.any(AbortSignal),
         reporter: REPORTER,
+        tierChanged: expect.any(Function),
       })
       expect(await answer(service, connection, sessionIdentifier)).toEqual({ sessionIdentifier, status: WebRTCStreamingStatus.SUCCESS })
       expect(activeSessions(service)).toBe(1)
@@ -2670,8 +2672,11 @@ describe('webRTCStreamManagement', () => {
       })
       expect(['cameraProblemsChannel' in hap, 'onCameraProblem' in hap]).toEqual([true, true])
       expect({ ...hap.CameraControllerEvents }).toEqual({
+        LIVE_VIEW_BITRATE_REQUEST: 'live-view-bitrate-request',
         LIVE_VIEW_ENDED: 'live-view-ended',
+        LIVE_VIEW_LOSS: 'live-view-loss',
         LIVE_VIEW_STARTED: 'live-view-started',
+        LIVE_VIEW_TIER_CHANGE: 'live-view-tier-change',
         MICROPHONE_PROPERTIES_CHANGED: 'microphone-change',
         OPERATING_MODE_CHANGED: 'operating-mode-change',
         RECORDING_ENDED: 'recording-ended',

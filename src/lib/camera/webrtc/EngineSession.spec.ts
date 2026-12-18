@@ -208,7 +208,12 @@ describe('engineSession', () => {
 
     expect(sent.map(({ header }) => header.timestamp)).toEqual([7, 7])
     expect(sent.map(({ header }) => header.sequenceNumber)).toEqual([first, (first + 1) % 0x10000])
-    expect(stream.counts).toEqual({ failedSends: 0, frames: 1, packets: 2 })
+    expect(stream.counts).toEqual({
+      failedSends: 0,
+      frames: 1,
+      octets: sent.reduce((sum, { payload }) => sum + payload.length, 0),
+      packets: 2,
+    })
   })
 
   it('cuts a plain picture stream\'s every vector frame into the payloads ffmpeg cut at each packet size, numbered, stamped and marked as RTP has them, '
@@ -249,7 +254,12 @@ describe('engineSession', () => {
       expect(payloads.some(payload => overlapping(payload, buffer))).toBe(false)
       expect(payloads.some((payload, index) => payloads.slice(index + 1).some(other => overlapping(payload, other)))).toBe(false)
       expect(handed.every(({ packet, sentPayload }) => packet.payload.equals(sentPayload))).toBe(true)
-      expect(stream.counts).toEqual({ failedSends: 0, frames: frames.length, packets: handed.length })
+      expect(stream.counts).toEqual({
+        failedSends: 0,
+        frames: frames.length,
+        octets: payloads.reduce((sum, payload) => sum + payload.length, 0),
+        packets: handed.length,
+      })
     }
   })
 
@@ -274,7 +284,12 @@ describe('engineSession', () => {
       [false, 1920, 110],
     ])
     expect(handed[1].packet.header.sequenceNumber).toBe((handed[0].packet.header.sequenceNumber + 1) % 0x10000)
-    expect(stream.counts).toEqual({ failedSends: 0, frames: 3, packets: 2 })
+    expect(stream.counts).toEqual({
+      failedSends: 0,
+      frames: 3,
+      octets: 140,
+      packets: 2,
+    })
   })
 
   it('takes a sealer or a cutter as its framing, the types refusing a stream given both or neither', () => {

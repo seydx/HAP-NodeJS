@@ -1,6 +1,13 @@
 import type { Buffer } from 'node:buffer'
 
-import type { CameraLiveView, ControllerServiceMap, StateChangeDelegate } from '../controller/index.js'
+import type {
+  CameraLiveView,
+  CameraLiveViewEnd,
+  CameraLiveViewStatistics,
+  CameraLiveViewTierChange,
+  ControllerServiceMap,
+  StateChangeDelegate,
+} from '../controller/index.js'
 import type { CameraWebRTCStreamManagement } from '../definitions/index.js'
 import type { HAPConnection } from '../util/eventedhttp.js'
 import type { SupportedAudioStreamTiersPayload, SupportedVideoStreamTiersPayload } from './capabilities/streamTiers.js'
@@ -97,6 +104,10 @@ export interface WebRTCOfferRequest extends WebRTCSolicitOfferRequest {
    * the configuration that made it.
    */
   reporter: CameraReporter
+  /**
+   * Told of each keyframe request of the session's viewer naming another video tier than the last one it asked, its first request among them.
+   */
+  tierChanged?: (tierId: number, previousTierId?: number) => void
 }
 
 /**
@@ -171,6 +182,12 @@ export interface WebRTCStreamEngine {
    */
   updateReceiveKeys(sessionIdentifier: string, update: WebRTCReceiveKeysUpdate, reporter: CameraReporter): Promise<void>
   /**
+   * What a connected session sent and what its viewer reported back, read as its view ends and before its teardown.
+   * @param sessionIdentifier - The session's identifier.
+   * @returns The statistics, or undefined for a session the engine does not hold or has not connected.
+   */
+  statistics?(sessionIdentifier: string): CameraLiveViewStatistics | undefined
+  /**
    * Tears down a session that has ended; called once per session, after its signal has aborted.
    * @param sessionIdentifier - The session's identifier.
    * @param reporter - The reporter of the camera whose management calls, which the engine reports through where it holds no session of that identifier.
@@ -231,9 +248,14 @@ export interface WebRTCStreamManagementOptions {
    */
   maxSessions: number
   /**
-   * Called once for each connected session as its exit takes it off Number of Active Sessions, in the exit's own turn.
+   * Called once for each connected session as its exit takes it off Number of Active Sessions, in the exit's own turn, with the statistics the engine
+   * keeps of it.
    */
-  onLiveViewEnded?: (view: CameraLiveView) => void
+  onLiveViewEnded?: (view: CameraLiveViewEnd) => void
+  /**
+   * Called for each keyframe request of a session's viewer naming another video tier than the last one it asked.
+   */
+  onLiveViewTierChange?: (change: CameraLiveViewTierChange) => void
   /**
    * Called once for each session whose answer is accepted, as it joins Number of Active Sessions, whether or not its media connects after.
    */
@@ -475,6 +497,8 @@ export class WebRTCStreamManagement {
   private readonly context: WebRTCSessionContext
   // The hook a session's view is told of through as its answer is accepted.
   private readonly onLiveViewStarted?: (view: CameraLiveView) => void
+  // The hook a session's viewer's moves between tiers are told through, which the engine is handed with each offer request.
+  private readonly onLiveViewTierChange?: (change: CameraLiveViewTierChange) => void
   private activeSessions = 0
 
   /**
@@ -487,7 +511,18 @@ export class WebRTCStreamManagement {
    * @param service - A saved service to adopt, which keeps its Streaming Enabled.
    */
   constructor(options: WebRTCStreamManagementOptions, streamGate: () => StreamGate, service?: CameraWebRTCStreamManagement) {
-    const { audioStreamTiers, engine, maxSessions, onLiveViewEnded, onLiveViewStarted, onStreamingEnabledChange, reporter, sensorUUID, videoStreamTiers } = options
+    const {
+      audioStreamTiers,
+      engine,
+      maxSessions,
+      onLiveViewEnded,
+      onLiveViewStarted,
+      onLiveViewTierChange,
+      onStreamingEnabledChange,
+      reporter,
+      sensorUUID,
+      videoStreamTiers,
+    } = options
 
     if (!uuid.isValid(sensorUUID)) {
       throw new TypeError(`The WebRTC stream management takes a sensor UUID, but "${sensorUUID}" is not one.`)
@@ -514,13 +549,19 @@ export class WebRTCStreamManagement {
     this.sensorUUID = sensorUUID.toLowerCase()
     this.serviceKey = WebRTCStreamManagement.serviceKey(this.sensorUUID)
     this.onLiveViewStarted = onLiveViewStarted
+    this.onLiveViewTierChange = onLiveViewTierChange
     this.context = {
       engine,
       reporter,
       sensorUUID: this.sensorUUID,
       disconnected: (sessionIdentifier) => {
         this.countSessions(-1)
-        onLiveViewEnded?.(this.liveView(sessionIdentifier))
+        const statistics = engine.statistics?.(sessionIdentifier)
+
+        onLiveViewEnded?.({
+          ...this.liveView(sessionIdentifier),
+          ...(statistics && { statistics }),
+        })
       },
     }
     this.service = service ?? this.constructService(this.sensorUUID)
@@ -750,6 +791,12 @@ export class WebRTCStreamManagement {
       connection,
       signal: session.controller.signal,
       reporter: this.reporter,
+      tierChanged: (tierId, previousTierId) => this.onLiveViewTierChange?.({
+        sensorUUID: this.sensorUUID,
+        sessionIdentifier,
+        tierId,
+        ...(previousTierId !== undefined && { previousTierId }),
+      }),
     }))()
     this.reporter.rejection('library-failure', pending, 'The WebRTC engine failed to create an offer', session.controller.signal, session.fields)
     const offer = await awaitEngine(session, 'createOffer', pending)

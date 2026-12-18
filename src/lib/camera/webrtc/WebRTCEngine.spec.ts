@@ -130,6 +130,7 @@ interface ScriptedDelegate {
   readonly disposals: Mock<() => void>[]
   readonly talkbackStarted?: Mock<NonNullable<MultiTierStreamingDelegate['talkbackStarted']>>
   readonly tierDemandStarted: Mock<MultiTierStreamingDelegate['tierDemandStarted']>
+  readonly viewBitrates?: MultiTierStreamingDelegate['viewBitrates']
 }
 
 // How many times the library released the disposable each start the delegate did not script registered, in the order of the starts.
@@ -162,6 +163,7 @@ interface SignalingOptions {
   readonly speakerMuted?: () => boolean
   readonly talkback?: boolean
   readonly tiers?: SensorStreamTiers
+  readonly viewBitrates?: MultiTierStreamingDelegate['viewBitrates']
   readonly voice?: WebRTCEngineOptions['voice']
 }
 
@@ -185,6 +187,7 @@ function signaling(options: SignalingOptions = {}): Signaling {
       : {
           talkbackStarted: vi.fn((talker: Talker) => (talkbacks[started++] ??= keepingSink()).start(talker)),
         }),
+    ...(options.viewBitrates && { viewBitrates: options.viewBitrates }),
   }
   const reporter = options.reporter ?? detachedReporter()
   const table = new TierTable(delegate, options.tiers ?? STREAM_TIERS, tier => new TierBuffer(tier), reporter)
@@ -230,6 +233,7 @@ function signaling(options: SignalingOptions = {}): Signaling {
         sensorUUID: SENSOR_UUID,
         sessionIdentifier,
         signal: controller.signal,
+        tierChanged: vi.fn(),
       }
     },
     end: async request => ends(SENSOR_UUID, request.sessionIdentifier),
@@ -835,6 +839,65 @@ describe('webRTCEngine', () => {
 
         await end(offerRequest)
       })
+
+    it('states each tier at the bitrate its delegate answers for the view, rounded up, and a tier it leaves out or gives no positive number at its own',
+      async () => {
+        const viewBitrates = vi.fn(async () => new Map([
+          [
+            1,
+            1450.2,
+          ],
+          [
+            2,
+            0,
+          ],
+        ]))
+        const { end, engine, request } = signaling({ viewBitrates })
+        const offerRequest = request()
+        const offer = await engine.createOffer(offerRequest)
+        const stated = new Map([
+          [
+            1,
+            1451,
+          ],
+        ])
+
+        expect(viewBitrates).toHaveBeenCalledWith(SENSOR_UUID, offerRequest.sessionIdentifier, expect.any(AbortSignal))
+        expect(sectionsOf(offer.sdpOffer).slice(0, 3).map(section => section.find(line => line.startsWith('a=rid:')))).toEqual(
+          STREAM_TIERS.videoStreamTiers.tiers.map(({ frameRate, height, identifier, targetAverageBitrate, width }, index) =>
+            `a=rid:${index + 1} send max-width=${width};max-height=${height};max-fps=${frameRate};max-br=${(stated.get(identifier) ?? targetAverageBitrate) * 1000}`),
+        )
+
+        await end(offerRequest)
+      })
+
+    it.each([
+      [
+        'rejects',
+        async (): Promise<ReadonlyMap<number, number>> => {
+          throw new Error('no measurement')
+        },
+      ],
+      [
+        'answers no Map',
+        (() => ({ 1: 900 })) as unknown as () => ReadonlyMap<number, number>,
+      ],
+    ])('states every tier at its own bitrate where its delegate %s, a plugin-failure problem', async (_case, viewBitrates) => {
+      const { problems, reporter } = heardProblems()
+      const { end, engine, request } = signaling({ reporter, viewBitrates })
+      const offerRequest = request()
+      const offer = await engine.createOffer(offerRequest)
+
+      expect(sectionsOf(offer.sdpOffer).slice(0, 3).map(section => section.find(line => line.startsWith('a=rid:')))).toEqual(
+        STREAM_TIERS.videoStreamTiers.tiers.map(({ frameRate, height, targetAverageBitrate, width }, index) =>
+          `a=rid:${index + 1} send max-width=${width};max-height=${height};max-fps=${frameRate};max-br=${targetAverageBitrate * 1000}`),
+      )
+      await vi.waitFor(() => {
+        expect(problems.filter(({ kind }) => kind === 'plugin-failure')).toHaveLength(1)
+      })
+
+      await end(offerRequest)
+    })
 
     it('builds the transceivers again on a fresh connection while two SSRCs share their low sixteen bits, keying each stream by the final SSRCs', async () => {
       const prototype = await weriftPrototype()
@@ -4289,6 +4352,46 @@ describe('webRTCEngine', () => {
           + 'sends.'),
       ])
       expect(sent).toEqual([])
+
+      await end(offerRequest)
+    })
+
+    it('counts its viewer\'s keyframe requests into the view\'s statistics, telling of each move to another tier they name, and keeps no reception of a '
+      + 'view from away', async () => {
+      const { end, engine, offerRequest, peer } = await sending()
+
+      // The statistics stand from the offer on, before anything is sent.
+      expect(engine.statistics(offerRequest.sessionIdentifier)).toMatchObject({ keyframeRequests: 0, packetsSent: 0 })
+
+      peer.connectionStateChange.execute('connected')
+
+      for (const index of [1, 1, 0]) {
+        peer.getSenders()[index].onKeyFrameRequest.execute('pli')
+      }
+
+      expect([
+        vi.mocked(offerRequest.tierChanged!).mock.calls,
+        engine.statistics(offerRequest.sessionIdentifier),
+      ]).toStrictEqual([
+        [
+          [2, undefined],
+          [1, 2],
+        ],
+        {
+          seconds: expect.any(Number),
+          packetsSent: 0,
+          octetsSent: 0,
+          framesSent: 0,
+          keyframeRequests: 3,
+          tierIds: [2, 1],
+          tiers: [1, 2, 3].map(tierId => ({
+            tierId,
+            packetsSent: 0,
+            octetsSent: 0,
+            framesSent: 0,
+          })),
+        },
+      ])
 
       await end(offerRequest)
     })

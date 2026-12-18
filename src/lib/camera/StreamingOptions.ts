@@ -492,6 +492,34 @@ export interface MultiTierStreamingDelegate {
    * @returns The talker's sink, or `undefined` to decline.
    */
   talkbackStarted?(talker: Talker): TalkbackSink | undefined
+  /**
+   * Called as each view from away is offered, and answers the bitrate that view's offer states for its tiers, in kbps by the tier's ID. A viewer from away
+   * budgets by the bitrate its offer states and climbs only to a tier whose stated bitrate its connection's budget holds, which is why a plugin that knows
+   * what a tier's source really sends states that here: a tier stated above its stream is passed over by a viewer that could carry it, and one stated below
+   * hands a viewer more than its connection carries. The answer reaches that one offer alone. A hub at home reads each tier's
+   * {@link CameraVideoTierOptions.bitrate} from the published tiers, which no answer changes.
+   *
+   * The call runs while the offer gathers its candidates, and the offer waits on it for at most a second. The offer states a tier at its own bitrate where
+   * the answer leaves the tier out or gives no positive, finite number for it, and every tier where the delegate has no such method, where the call throws or
+   * rejects or answers no `Map`, each a `plugin-failure` problem on the camera's channel, and where it does not answer within the second. The signal is
+   * aborted at that second and as the session ends during its offer. A stated bitrate is rounded up to a whole kbps.
+   *
+   * @example
+   * A delegate that states each tier at the rate its source sent over the last half minute, which its own measurement keeps, and a tier it has no rate for
+   * at the bitrate the tier was published with:
+   *
+   * ```ts
+   * const delegate: MultiTierStreamingDelegate = {
+   *   tierDemandStarted: stream => startEncoder(stream),
+   *   viewBitrates: async () => new Map(await Promise.all(tiers.map(async tier => [tier.id, await measuredKbps(tier)] as const))),
+   * }
+   * ```
+   * @param sensorUUID - The video sensor the view streams from.
+   * @param sessionIdentifier - The view's WebRTC session.
+   * @param signal - Aborted as the offer stops waiting on the call.
+   * @returns The bitrate to state, in kbps by the tier's ID, or a promise of it.
+   */
+  viewBitrates?(sensorUUID: string, sessionIdentifier: string, signal: AbortSignal): ReadonlyMap<number, number> | Promise<ReadonlyMap<number, number>>
 }
 
 /**

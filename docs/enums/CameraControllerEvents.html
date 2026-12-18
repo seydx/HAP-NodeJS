@@ -9,9 +9,14 @@
 <div class="tsd-page-title">
 <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
 <li><a href="" aria-current="page">CameraControllerEvents</a></li></ul>
-<h1>Enumeration CameraControllerEvents</h1></div><aside class="tsd-sources">
+<h1>Enumeration CameraControllerEvents</h1></div>
+<section class="tsd-panel tsd-comment">
+<div class="tsd-comment tsd-typography"><p>The events a camera controller emits, which a plugin reads through <code>api.hap</code>, as in <code>hap.CameraControllerEvents.RECORDING_STARTED</code>. A listener's
+failure that an event names as a <code>plugin-failure</code> problem is published on the camera's channel and printed where nothing subscribes, as
+<a href="../interfaces/CameraControllerCapabilitiesOptions.html" class="tsd-kind-interface">CameraControllerCapabilitiesOptions</a> states.</p>
+</div></section><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L355">lib/controller/CameraController.ts:355</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L1001">lib/controller/CameraController.ts:1001</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -19,29 +24,123 @@
 <div class="tsd-accordion-details">
 <section class="tsd-index-section">
 <h3 class="tsd-index-heading tsd-anchor-link" id="enumeration-members">Enumeration Members<a href="#enumeration-members" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-index-list"><a href="#microphone_properties_changed" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>MICROPHONE_<wbr/>PROPERTIES_<wbr/>CHANGED</span></a>
+<div class="tsd-index-list"><a href="#live_view_ended" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>LIVE_<wbr/>VIEW_<wbr/>ENDED</span></a>
+<a href="#live_view_started" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>LIVE_<wbr/>VIEW_<wbr/>STARTED</span></a>
+<a href="#microphone_properties_changed" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>MICROPHONE_<wbr/>PROPERTIES_<wbr/>CHANGED</span></a>
+<a href="#operating_mode_changed" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>OPERATING_<wbr/>MODE_<wbr/>CHANGED</span></a>
+<a href="#recording_ended" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>RECORDING_<wbr/>ENDED</span></a>
+<a href="#recording_started" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>RECORDING_<wbr/>STARTED</span></a>
+<a href="#snapshot_refused" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>SNAPSHOT_<wbr/>REFUSED</span></a>
 <a href="#speaker_properties_changed" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>SPEAKER_<wbr/>PROPERTIES_<wbr/>CHANGED</span></a>
+<a href="#streaming_enabled_changed" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>STREAMING_<wbr/>ENABLED_<wbr/>CHANGED</span></a>
 </div></section></div></details></section></section>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Enumeration Members"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="enumeration-members-1">Enumeration Members<a href="#enumeration-members-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
 <section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="live_view_ended"><span>LIVE_<wbr/>VIEW_<wbr/>ENDED</span><a href="#live_view_ended" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-enum-member">LIVE_VIEW_ENDED</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;live-view-ended&quot;</span></div>
+<div class="tsd-comment tsd-typography"><p>Emitted once with a <a href="../types/CameraLiveView.html" class="tsd-kind-type-alias">CameraLiveView</a> for each view a <code>live-view-started</code> event told of, naming the same view, as its session ends: the end of
+a removal reaches its listeners before the controller drops them. Each listener is called in turn and the library waits on none: a throw or a rejection
+is a <code>plugin-failure</code> problem on the camera's channel and the next listener is still called.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L1070">lib/controller/CameraController.ts:1070</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="live_view_started"><span>LIVE_<wbr/>VIEW_<wbr/>STARTED</span><a href="#live_view_started" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-enum-member">LIVE_VIEW_STARTED</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;live-view-started&quot;</span></div>
+<div class="tsd-comment tsd-typography"><p>Emitted with a <a href="../types/CameraLiveView.html" class="tsd-kind-type-alias">CameraLiveView</a> as a live view of a camera with the camera capabilities block starts: a view at home as its session's Start is
+answered with success, and a view from away as the hub's answer to its session's offer is accepted, whether or not its media connects after. Each
+listener is called in turn and the library waits on none: a throw or a rejection is a <code>plugin-failure</code> problem on the camera's channel and the next
+listener is still called.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L1064">lib/controller/CameraController.ts:1064</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="microphone_properties_changed"><span>MICROPHONE_<wbr/>PROPERTIES_<wbr/>CHANGED</span><a href="#microphone_properties_changed" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-enum-member">MICROPHONE_PROPERTIES_CHANGED</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;microphone-change&quot;</span></div>
 <div class="tsd-comment tsd-typography"><p>Emitted when the mute state or the volume changed. The Apple Home App typically does not set those values
 except the mute state. When you adjust the volume in the Camera view it will reset the muted state if it was set previously.
-The value of volume has nothing to do with the volume slider in the Camera view of the Home app.</p>
+The value of volume has nothing to do with the volume slider in the Camera view of the Home app.
+On a camera with the camera capabilities block the library mutes the camera's live sound itself: a muted Microphone sends a view at home or from
+away no sound while a recording keeps its sound as Recording Audio Active says, and a listener has nothing to do for the mute.
+Each listener is called in turn and the library waits on none: a throw or a rejection is a <code>plugin-failure</code> problem on the channel of a camera with
+the camera capabilities block and is logged on any other camera, and the next listener is still called.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L361">lib/controller/CameraController.ts:361</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L1011">lib/controller/CameraController.ts:1011</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="operating_mode_changed"><span>OPERATING_<wbr/>MODE_<wbr/>CHANGED</span><a href="#operating_mode_changed" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-enum-member">OPERATING_MODE_CHANGED</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;operating-mode-change&quot;</span></div>
+<div class="tsd-comment tsd-typography"><p>Emitted once for each change of an operating-mode field, whichever characteristic carried it, with the field, its value and the reason, after the
+field's side effects. A write or an update that leaves the value as it stands emits nothing. A restore and a factory reset store every field first and
+then emit once for each, unchanged ones among them, in the order they write the fields, while a characteristic's own change event arrives as each field
+is stored, which is why a plugin reads the camera's whole state at this event. A field a listener writes to another value while a restore or a reset
+emits stands, emitted by that write alone. A field written from a characteristic's own change listener while a restore or a reset still stores is
+emitted at once, the camera's state part restored, and a field later in their order then takes their value and is emitted again. Plugins keep writing a
+field through its characteristic. A change of <code>recordingAudioActive</code> during a recording is emitted as it happens: where it turns off, a camera with
+the camera capabilities block has ended that recording's sound by then, and a recording delegate must include no audio in the fragments it yields from
+then on. Each listener is called in turn and the library waits on none: a throw or a rejection is a <code>plugin-failure</code> problem on the channel of a camera
+with the camera capabilities block and is logged on any other camera, the next listener is still called, and the write is answered as it stands.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L1033">lib/controller/CameraController.ts:1033</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="recording_ended"><span>RECORDING_<wbr/>ENDED</span><a href="#recording_ended" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-enum-member">RECORDING_ENDED</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;recording-ended&quot;</span></div>
+<div class="tsd-comment tsd-typography"><p>Emitted once with a <a href="../interfaces/CameraRecordingEnd.html" class="tsd-kind-interface">CameraRecordingEnd</a> for each recording a <code>recording-started</code> event told of, as its end is decided and after that event
+has reached every listener: an end decided inside a <code>recording-started</code> listener, a stop or a factory reset made there among them, is emitted as that
+event returns. The end of a removal reaches its listeners before the controller drops them, which means one made inside a <code>recording-started</code>
+listener is emitted at once, and the listeners of that event after the one that removes the camera hear the end first. Each listener is called in
+turn and the library waits on none: a throw or a rejection is a <code>plugin-failure</code> problem on the camera's channel and the next listener is still
+called.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L1057">lib/controller/CameraController.ts:1057</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="recording_started"><span>RECORDING_<wbr/>STARTED</span><a href="#recording_started" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-enum-member">RECORDING_STARTED</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;recording-started&quot;</span></div>
+<div class="tsd-comment tsd-typography"><p>Emitted with a <a href="../interfaces/CameraRecordingStart.html" class="tsd-kind-interface">CameraRecordingStart</a> as a camera that records from its camera buffer begins to serve a hub's recording, and never for a
+recording it declines: at the hub's open, before any segment and before the stream of any tier it records on demand is asked for. Each listener
+is called in turn and the library waits on none: a throw or a rejection is a <code>plugin-failure</code> problem on the camera's channel and the next listener
+is still called.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L1048">lib/controller/CameraController.ts:1048</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="snapshot_refused"><span>SNAPSHOT_<wbr/>REFUSED</span><a href="#snapshot_refused" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-enum-member">SNAPSHOT_REFUSED</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;snapshot-refused&quot;</span></div>
+<div class="tsd-comment tsd-typography"><p>Emitted once with a <a href="../interfaces/CameraSnapshotRefusal.html" class="tsd-kind-interface">CameraSnapshotRefusal</a> for each snapshot a hub asks of a camera with the camera capabilities block that the library refuses
+before its snapshot function is called, over the data stream and a resource request alike: while streaming is not allowed, while the user switched off
+the kind of snapshot the request's reason names, while the camera is out of service, and for a width or a height that is not a positive whole number.
+It is never emitted for a snapshot the library lets through, whatever the snapshot function then does. Each listener is called in turn and the library
+waits on none: a throw or a rejection is a <code>plugin-failure</code> problem on the camera's channel and the next listener is still called.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L1078">lib/controller/CameraController.ts:1078</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="speaker_properties_changed"><span>SPEAKER_<wbr/>PROPERTIES_<wbr/>CHANGED</span><a href="#speaker_properties_changed" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-enum-member">SPEAKER_PROPERTIES_CHANGED</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;speaker-change&quot;</span></div>
 <div class="tsd-comment tsd-typography"><p>Emitted when the mute state or the volume changed. The Apple Home App typically does not set those values
-except the mute state. When you unmute the device microphone it will reset the mute state if it was set previously.</p>
+except the mute state. When you unmute the device microphone it will reset the mute state if it was set previously.
+On a camera with the camera capabilities block the library mutes talkback itself: a muted Speaker has the library write no talkback to a sink, and
+a listener has nothing to do for the mute.
+Each listener is called in turn and the library waits on none: a throw or a rejection is a <code>plugin-failure</code> problem on the channel of a camera with
+the camera capabilities block and is logged on any other camera, and the next listener is still called.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L366">lib/controller/CameraController.ts:366</a></li></ul></aside></section></section></details></div>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L1020">lib/controller/CameraController.ts:1020</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="streaming_enabled_changed"><span>STREAMING_<wbr/>ENABLED_<wbr/>CHANGED</span><a href="#streaming_enabled_changed" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-enum-member">STREAMING_ENABLED_CHANGED</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;streaming-enabled-change&quot;</span></div>
+<div class="tsd-comment tsd-typography"><p>Emitted once for each change of a video sensor's Camera Multi-Tier RTP Stream Management or Camera WebRTC Stream Management <code>StreamingEnabled</code>, with
+a <a href="../interfaces/StreamingEnabledChange.html" class="tsd-kind-interface">StreamingEnabledChange</a> naming the sensor and whether the change is for views at home or from away, with its value and the reason, before the
+state-change delegate. A write or an update that leaves the value as it stands emits nothing, and a restore and a factory reset emit the value they
+write. Each listener is called in turn and the library waits on none: a throw or a rejection is a <code>plugin-failure</code> problem on the camera's channel and
+the next listener is still called.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L1041">lib/controller/CameraController.ts:1041</a></li></ul></aside></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
@@ -56,7 +155,7 @@ except the mute state. When you unmute the device microphone it will reset the m
 <h3>On This Page</h3></summary>
 <div class="tsd-accordion-details">
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Enumeration Members"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Enumeration Members</summary>
-<div><a href="#microphone_properties_changed"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>MICROPHONE_<wbr/>PROPERTIES_<wbr/>CHANGED</span></a><a href="#speaker_properties_changed"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>SPEAKER_<wbr/>PROPERTIES_<wbr/>CHANGED</span></a></div></details></div></details></div>
+<div><a href="#live_view_ended"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>LIVE_<wbr/>VIEW_<wbr/>ENDED</span></a><a href="#live_view_started"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>LIVE_<wbr/>VIEW_<wbr/>STARTED</span></a><a href="#microphone_properties_changed"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>MICROPHONE_<wbr/>PROPERTIES_<wbr/>CHANGED</span></a><a href="#operating_mode_changed"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>OPERATING_<wbr/>MODE_<wbr/>CHANGED</span></a><a href="#recording_ended"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>RECORDING_<wbr/>ENDED</span></a><a href="#recording_started"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>RECORDING_<wbr/>STARTED</span></a><a href="#snapshot_refused"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>SNAPSHOT_<wbr/>REFUSED</span></a><a href="#speaker_properties_changed"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>SPEAKER_<wbr/>PROPERTIES_<wbr/>CHANGED</span></a><a href="#streaming_enabled_changed"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Enumeration Member"><use href="../assets/icons.svg#icon-16"></use></svg><span>STREAMING_<wbr/>ENABLED_<wbr/>CHANGED</span></a></div></details></div></details></div>
 <div class="site-menu">
 <nav class="tsd-navigation"><a href="../modules.html">@homebridge/hap-nodejs</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">

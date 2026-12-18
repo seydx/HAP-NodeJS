@@ -12,7 +12,7 @@
       "directory": ".",
       "packages": [
         { "name": "@homebridge/bonjour", "tag": ["beta", "latest"] },
-        { "name": "@homebridge/ciao", "tag": ["alpha", "beta", "latest"] },
+        { "name": "@homebridge/ciao", "tag": ["beta", "latest"] },
         { "name": "fast-srp-hap", "tag": ["beta", "latest"] }
       ]
     }

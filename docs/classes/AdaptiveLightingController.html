@@ -74,13 +74,13 @@ Like for example ZigBee lights which support sending transitions directly to the
 then get executed ON the lightbulb itself reducing unnecessary network traffic.
 Here is a quick overview of what you have to consider to successfully implement AdaptiveLighting support.
 The AdaptiveLightingController will also in manual mode do all the setup procedure.
-It will also save the transition schedule to disk to keep AdaptiveLighting enabled across reboots.
+It will also save the transition schedule to keep AdaptiveLighting enabled across reboots.
 The &quot;only&quot; thing you have to do yourself is handling the actual transitions, check that event notifications
 are only sent in the defined interval threshold, adjust the color temperature when brightness is changed
 and signal that Adaptive Lighting should be disabled if ColorTemperature, Hue or Saturation is changed manually.</p>
 <p>First step is to set up an event handler for the <a href="../enums/AdaptiveLightingControllerEvents.html#update" class="tsd-kind-enum-member">AdaptiveLightingControllerEvents.UPDATE</a>, which is called
 when AdaptiveLighting is enabled, the HomeHub updates the schedule for the next 24 hours or AdaptiveLighting
-is restored from disk on startup.
+is restored on startup.
 In the event handler you can get the current schedule via <a href="#getadaptivelightingtransitioncurve" class="tsd-kind-method">AdaptiveLightingController.getAdaptiveLightingTransitionCurve</a>,
 retrieve current intervals like <a href="#getadaptivelightingupdateinterval" class="tsd-kind-method">AdaptiveLightingController.getAdaptiveLightingUpdateInterval</a> or
 <a href="#getadaptivelightingnotifyintervalthreshold" class="tsd-kind-method">AdaptiveLightingController.getAdaptiveLightingNotifyIntervalThreshold</a> and get the date in epoch millis
@@ -96,7 +96,7 @@ Lastly you should set up an event handler for the <a href="../enums/AdaptiveLigh
 In yet unknown circumstances HomeKit may also send a dedicated disable command via the control point characteristic.
 Be prepared to handle that.</p>
 </div></section>
-<section class="tsd-panel tsd-hierarchy" data-refl="1622">
+<section class="tsd-panel tsd-hierarchy" data-refl="1879">
 <h4>Hierarchy</h4>
 <ul class="tsd-hierarchy">
 <li class="tsd-hierarchy-item"><span class="tsd-signature-type">EventEmitter</span>
@@ -107,8 +107,8 @@ Be prepared to handle that.</p>
 <ul class="tsd-hierarchy">
 <li><a href="../interfaces/SerializableController.html" class="tsd-signature-type tsd-kind-interface">SerializableController</a><span class="tsd-signature-symbol">&lt;</span><br/>    <a href="../interfaces/ControllerServiceMap.html" class="tsd-signature-type tsd-kind-interface">ControllerServiceMap</a><span class="tsd-signature-symbol">,</span><br/>    <a href="../interfaces/SerializedAdaptiveLightingControllerState.html" class="tsd-signature-type tsd-kind-interface">SerializedAdaptiveLightingControllerState</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">&gt;</span></li></ul></section><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L346">lib/controller/AdaptiveLightingController.ts:346</a></li>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L475">lib/controller/AdaptiveLightingController.ts:475</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L348">lib/controller/AdaptiveLightingController.ts:348</a></li>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L573">lib/controller/AdaptiveLightingController.ts:573</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -155,7 +155,7 @@ Refer to the <a href="#" class="tsd-kind-class">AdaptiveLightingController</a> d
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <a href="" class="tsd-signature-type tsd-kind-class">AdaptiveLightingController</a></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L513">lib/controller/AdaptiveLightingController.ts:513</a></li></ul></aside></div></li></ul></section></section></details>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L611">lib/controller/AdaptiveLightingController.ts:611</a></li></ul></aside></div></li></ul></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
@@ -173,7 +173,7 @@ This is the case when the user manually changes the value of Hue, Saturation or 
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L549">lib/controller/AdaptiveLightingController.ts:549</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L647">lib/controller/AdaptiveLightingController.ts:647</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="emit"><span>emit</span><a href="#emit" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -189,7 +189,7 @@ This is the case when the user manually changes the value of Hue, Saturation or 
 <li><span><span class="tsd-kind-parameter">update</span>: <a href="../interfaces/AdaptiveLightingControllerUpdate.html" class="tsd-signature-type tsd-kind-interface">AdaptiveLightingControllerUpdate</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">boolean</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L366">lib/controller/AdaptiveLightingController.ts:366</a></li></ul></aside></div></li>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L368">lib/controller/AdaptiveLightingController.ts:368</a></li></ul></aside></div></li>
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="emit-2"><span class="tsd-kind-call-signature">emit</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;disable&quot;</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><a href="#emit-2" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
@@ -199,7 +199,7 @@ This is the case when the user manually changes the value of Hue, Saturation or 
 <li><span><span class="tsd-kind-parameter">event</span>: <span class="tsd-signature-type">&quot;disable&quot;</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">boolean</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L367">lib/controller/AdaptiveLightingController.ts:367</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L369">lib/controller/AdaptiveLightingController.ts:369</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="getadaptivelightingbrightnessmultiplierrange"><span>get<wbr/>Adaptive<wbr/>Lighting<wbr/>Brightness<wbr/>Multiplier<wbr/>Range</span><a href="#getadaptivelightingbrightnessmultiplierrange" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -208,7 +208,7 @@ This is the case when the user manually changes the value of Hue, Saturation or 
 <div class="tsd-description">
 <h4 class="tsd-returns-title">Returns <a href="../interfaces/BrightnessAdjustmentMultiplierRange.html" class="tsd-signature-type tsd-kind-interface">BrightnessAdjustmentMultiplierRange</a></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L618">lib/controller/AdaptiveLightingController.ts:618</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L718">lib/controller/AdaptiveLightingController.ts:718</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="getadaptivelightingnotifyintervalthreshold"><span>get<wbr/>Adaptive<wbr/>Lighting<wbr/>Notify<wbr/>Interval<wbr/>Threshold</span><a href="#getadaptivelightingnotifyintervalthreshold" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -222,7 +222,7 @@ Meaning the accessory should only send event notifications to subscribed HomeKit
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">number</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L646">lib/controller/AdaptiveLightingController.ts:646</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L746">lib/controller/AdaptiveLightingController.ts:746</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="getadaptivelightingstarttimeoftransition"><span>get<wbr/>Adaptive<wbr/>Lighting<wbr/>Start<wbr/>Time<wbr/>Of<wbr/>Transition</span><a href="#getadaptivelightingstarttimeoftransition" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -235,7 +235,7 @@ Additionally see <a href="#getadaptivelightingtimeoffset" class="tsd-kind-method
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">number</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L589">lib/controller/AdaptiveLightingController.ts:589</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L689">lib/controller/AdaptiveLightingController.ts:689</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="getadaptivelightingtimeoffset"><span>get<wbr/>Adaptive<wbr/>Lighting<wbr/>Time<wbr/>Offset</span><a href="#getadaptivelightingtimeoffset" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -251,7 +251,7 @@ But of course it can also be negative.</p>
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">number</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L604">lib/controller/AdaptiveLightingController.ts:604</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L704">lib/controller/AdaptiveLightingController.ts:704</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="getadaptivelightingtransitioncurve"><span>get<wbr/>Adaptive<wbr/>Lighting<wbr/>Transition<wbr/>Curve</span><a href="#getadaptivelightingtransitioncurve" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -260,7 +260,7 @@ But of course it can also be negative.</p>
 <div class="tsd-description">
 <h4 class="tsd-returns-title">Returns <a href="../interfaces/AdaptiveLightingTransitionCurveEntry.html" class="tsd-signature-type tsd-kind-interface">AdaptiveLightingTransitionCurveEntry</a><span class="tsd-signature-symbol">[]</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L611">lib/controller/AdaptiveLightingController.ts:611</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L711">lib/controller/AdaptiveLightingController.ts:711</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="getadaptivelightingupdateinterval"><span>get<wbr/>Adaptive<wbr/>Lighting<wbr/>Update<wbr/>Interval</span><a href="#getadaptivelightingupdateinterval" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -274,7 +274,7 @@ A lightbulb should ideally change this also when turned off in order to have a s
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">number</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L632">lib/controller/AdaptiveLightingController.ts:632</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L732">lib/controller/AdaptiveLightingController.ts:732</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="getcurrentadaptivelightingtransitionpoint"><span>get<wbr/>Current<wbr/>Adaptive<wbr/>Lighting<wbr/>Transition<wbr/>Point</span><a href="#getcurrentadaptivelightingtransitionpoint" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -286,7 +286,7 @@ Returns undefined if the current transition schedule reached its end.</p>
 </div>
 <h4 class="tsd-returns-title">Returns <a href="../interfaces/AdaptiveLightingTransitionPoint.html" class="tsd-signature-type tsd-kind-interface">AdaptiveLightingTransitionPoint</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L769">lib/controller/AdaptiveLightingController.ts:769</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L876">lib/controller/AdaptiveLightingController.ts:876</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="isadaptivelightingactive"><span>is<wbr/>Adaptive<wbr/>Lighting<wbr/>Active</span><a href="#isadaptivelightingactive" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -297,7 +297,7 @@ Returns undefined if the current transition schedule reached its end.</p>
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">boolean</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L538">lib/controller/AdaptiveLightingController.ts:538</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L636">lib/controller/AdaptiveLightingController.ts:636</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="on"><span>on</span><a href="#on" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -314,7 +314,7 @@ Also see <a href="../interfaces/AdaptiveLightingControllerUpdate.html" class="ts
 <li><span><span class="tsd-kind-parameter">listener</span>: <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">update</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/AdaptiveLightingControllerUpdate.html" class="tsd-signature-type tsd-kind-interface">AdaptiveLightingControllerUpdate</a><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">this</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L354">lib/controller/AdaptiveLightingController.ts:354</a></li></ul></aside></div></li>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L356">lib/controller/AdaptiveLightingController.ts:356</a></li></ul></aside></div></li>
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="on-2"><span class="tsd-kind-call-signature">on</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">event</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;disable&quot;</span><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">listener</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">()</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">this</span><a href="#on-2" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
@@ -327,7 +327,7 @@ Also see <a href="../interfaces/AdaptiveLightingControllerUpdate.html" class="ts
 <li><span><span class="tsd-kind-parameter">listener</span>: <span class="tsd-signature-symbol">()</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">this</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L361">lib/controller/AdaptiveLightingController.ts:361</a></li></ul></aside></div></li></ul></section></section></details></div>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/AdaptiveLightingController.ts#L363">lib/controller/AdaptiveLightingController.ts:363</a></li></ul></aside></div></li></ul></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

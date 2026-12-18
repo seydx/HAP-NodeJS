@@ -19,6 +19,39 @@ once recording was activated (see <a href="#updaterecordingactive" class="tsd-ki
 <li>Recording must be enabled by the user. Signaled through <a href="#updaterecordingactive" class="tsd-kind-method">updateRecordingActive</a>.</li>
 <li>Recording configurations must be selected by a HomeKit controller through <a href="#updaterecordingconfiguration" class="tsd-kind-method">updateRecordingConfiguration</a>.</li>
 </ul>
+<p>A camera records one way, decided by whether it gives the camera capabilities block, and each way needs something different from your plugin.</p>
+<ol>
+<li>
+<p>A camera without the camera capabilities block, which gives the top-level <code>recording</code> option: its legacy recording options and this delegate.
+The home hub picks a recording format from your options. The library tells your plugin which format, through
+<a href="#updaterecordingconfiguration" class="tsd-kind-method">updateRecordingConfiguration</a>. The hub stores the recording.</p>
+</li>
+<li>
+<p>A camera with the camera capabilities block, which takes no top-level <code>recording</code> option and has no recording delegate.
+The library records from its camera buffer, unless the block's own <code>recording</code> option is <code>false</code>, which records nothing, and your plugin builds
+no clip. Your plugin hands each video tier one fragmented MP4 stream of HEVC,
+with Opus in every tier's stream, or in the sound's tier's alone where the sensor's audio states its <code>source</code> <code>'shared'</code>, through the <code>TierStream</code>
+its multi-tier streaming delegate's <code>tierDemandStarted</code> is given.
+The library holds each tier the camera records itself and keeps its recent samples, each buffered tier while the user's switch allows recording
+and the camera is in service, its accessory published and its source not stated away, and each tier on demand from a hub's recording open. It
+builds every recording a hub asks for from the served tier's: the picture, and the sound where Recording Audio Active is on as the recording opens.
+Recording Audio Active turned off during a recording ends that recording's sound at once and for the rest of it, even where it is turned on again,
+and turned on it takes effect at the next recording.
+The tiers recorded are those whose use is <code>'both'</code> or <code>'record'</code>, on every sensor, every tier that states no use among them, and a sensor every one
+of whose tiers has the use <code>'view'</code> is viewed alone. A hub opens one recording for each sensor of a camera of more than one, and the camera records
+each sensor's under its own recording. The block's own <code>recording</code> option's <code>prebuffer</code> says whether the camera buffers them:
+<code>true</code> at 5000 milliseconds, or a whole number up to 30000, and the camera records on demand where it states none. A tier that states
+<code>recordOnDemand</code> true is on demand whatever the prebuffer. Each sensor's served tier is its best buffered recorded tier, or its best recorded tier
+where none is buffered, a tier no viewer is offered among them. <a href="CameraBufferRecordingOptions.html" class="tsd-kind-interface">CameraBufferRecordingOptions</a> states the formats Apple's guide requires of
+each recorded tier's stream, its bitrates and the cap on a segment.
+A recording a hub asks for while the camera is out of service, or where the served tier is buffered before its camera buffer holds the prebuffer, is
+declined, and so is one the option's <code>shouldRecord</code> answers false or with a signal that has aborted, or whose call stopped the recorder, each
+refused in the answer to the hub's open as busy. One it answers with an <code>AbortSignal</code> ends as that signal aborts.
+A clip a hub uploads from a recording finishes with what that recording served when the camera's source is stated away.
+The controller tells your plugin of each recording through its <code>recording-started</code> and <code>recording-ended</code> events, and raises the problems of each
+held tier, its buffer and the recordings it serves on the camera's channel, which <code>onCameraProblem</code> subscribes to.</p>
+</li>
+</ol>
 <p>A typical recording event scenario happens as follows:</p>
 <ul>
 <li>The camera is in idle mode, maintaining the prebuffer (the duration of the prebuffer depends on the selected <a href="CameraRecordingConfiguration.html" class="tsd-kind-interface">CameraRecordingConfiguration</a>).</li>
@@ -39,9 +72,9 @@ the stream <a href="#closerecordingstream" class="tsd-kind-method">closeRecordin
 <li>The camera goes back into idle mode.</li>
 </ul>
 </div></section>
-<div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">CameraRecordingDelegate</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-call-signature" href="#acknowledgestream-1">acknowledgeStream</a><span class="tsd-signature-symbol">?</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">streamId</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#closerecordingstream-1">closeRecordingStream</a><span class="tsd-signature-symbol">(</span><br/>        <span class="tsd-kind-parameter">streamId</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">,</span><br/>        <span class="tsd-kind-parameter">reason</span><span class="tsd-signature-symbol">:</span> <a href="../enums/HDSProtocolSpecificErrorReason.html" class="tsd-signature-type tsd-kind-enum">HDSProtocolSpecificErrorReason</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#handlerecordingstreamrequest-1">handleRecordingStreamRequest</a><span class="tsd-signature-symbol">(</span><br/>        <span class="tsd-kind-parameter">streamId</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">,</span><br/>        <span class="tsd-kind-parameter">signal</span><span class="tsd-signature-symbol">?:</span> <a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal" class="tsd-signature-type external" target="_blank">AbortSignal</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">AsyncGenerator</span><span class="tsd-signature-symbol">&lt;</span><a href="RecordingPacket.html" class="tsd-signature-type tsd-kind-interface">RecordingPacket</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#updaterecordingactive-1">updateRecordingActive</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">active</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#updaterecordingconfiguration-1">updateRecordingConfiguration</a><span class="tsd-signature-symbol">(</span><br/>        <span class="tsd-kind-parameter">configuration</span><span class="tsd-signature-symbol">:</span> <a href="CameraRecordingConfiguration.html" class="tsd-signature-type tsd-kind-interface">CameraRecordingConfiguration</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
+<div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">CameraRecordingDelegate</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-call-signature" href="#acknowledgestream-1">acknowledgeStream</a><span class="tsd-signature-symbol">?</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">streamId</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#closerecordingstream-1">closeRecordingStream</a><span class="tsd-signature-symbol">(</span><br/>        <span class="tsd-kind-parameter">streamId</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">,</span><br/>        <span class="tsd-kind-parameter">reason</span><span class="tsd-signature-symbol">:</span> <a href="../enums/HDSProtocolSpecificErrorReason.html" class="tsd-signature-type tsd-kind-enum">HDSProtocolSpecificErrorReason</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#handlerecordingstreamrequest-1">handleRecordingStreamRequest</a><span class="tsd-signature-symbol">(</span><br/>        <span class="tsd-kind-parameter">streamId</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">,</span><br/>        <span class="tsd-kind-parameter">signal</span><span class="tsd-signature-symbol">?:</span> <a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal" class="tsd-signature-type external" target="_blank">AbortSignal</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">AsyncIterable</span><span class="tsd-signature-symbol">&lt;</span><a href="RecordingPacket.html" class="tsd-signature-type tsd-kind-interface">RecordingPacket</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#updaterecordingactive-1">updateRecordingActive</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">active</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#updaterecordingconfiguration-1">updateRecordingConfiguration</a><span class="tsd-signature-symbol">(</span><br/>        <span class="tsd-kind-parameter">configuration</span><span class="tsd-signature-symbol">:</span> <a href="CameraRecordingConfiguration.html" class="tsd-signature-type tsd-kind-interface">CameraRecordingConfiguration</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L211">lib/controller/CameraController.ts:211</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L813">lib/controller/CameraController.ts:813</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -66,7 +99,7 @@ the stream <a href="#closerecordingstream" class="tsd-kind-method">closeRecordin
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>This method is called once the HomeKit Controller acknowledges the <code>endOfStream</code>.
 An <code>endOfStream</code> is sent by the accessory by setting <a href="RecordingPacket.html#islast" class="tsd-kind-property">RecordingPacket.isLast</a> to <code>true</code> in the last packet yielded
-by the <a href="#handlerecordingstreamrequest" class="tsd-kind-method">handleRecordingStreamRequest</a> <code>AsyncGenerator</code>.</p>
+by the async iterable <a href="#handlerecordingstreamrequest" class="tsd-kind-method">handleRecordingStreamRequest</a> answers.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -76,7 +109,7 @@ by the <a href="#handlerecordingstreamrequest" class="tsd-kind-method">handleRec
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L306">lib/controller/CameraController.ts:306</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L915">lib/controller/CameraController.ts:915</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="closerecordingstream"><span>close<wbr/>Recording<wbr/>Stream</span><a href="#closerecordingstream" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -86,7 +119,7 @@ by the <a href="#handlerecordingstreamrequest" class="tsd-kind-method">handleRec
 <div class="tsd-comment tsd-typography"><p>This method is called to notify the delegate that a recording stream started via <a href="#handlerecordingstreamrequest" class="tsd-kind-method">handleRecordingStreamRequest</a> was closed.</p>
 <p>The method is also called if an ongoing recording stream is closed gracefully (using <a href="../enums/HDSProtocolSpecificErrorReason.html#normal" class="tsd-kind-enum-member">HDSProtocolSpecificErrorReason.NORMAL</a>).
 In either case, the delegate should stop supplying further fragments to the recording stream.
-The <code>AsyncGenerator</code> function must return without yielding any further <a href="RecordingPacket.html" class="tsd-kind-interface">RecordingPacket</a>s.
+The async iterable must end without yielding any further <a href="RecordingPacket.html" class="tsd-kind-interface">RecordingPacket</a>s.
 HAP-NodeJS won't send out any fragments from this point onwards.</p>
 </div>
 <div class="tsd-parameters">
@@ -101,42 +134,47 @@ NOTE: This method is also called in case of a closed connection. This is encoded
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L320">lib/controller/CameraController.ts:320</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L929">lib/controller/CameraController.ts:929</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="handlerecordingstreamrequest"><span>handle<wbr/>Recording<wbr/>Stream<wbr/>Request</span><a href="#handlerecordingstreamrequest" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="handlerecordingstreamrequest-1"><span class="tsd-kind-call-signature">handleRecordingStreamRequest</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">streamId</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">signal</span><span class="tsd-signature-symbol">?:</span> <a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal" class="tsd-signature-type external" target="_blank">AbortSignal</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">AsyncGenerator</span><span class="tsd-signature-symbol">&lt;</span><a href="RecordingPacket.html" class="tsd-signature-type tsd-kind-interface">RecordingPacket</a><span class="tsd-signature-symbol">&gt;</span><a href="#handlerecordingstreamrequest-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="handlerecordingstreamrequest-1"><span class="tsd-kind-call-signature">handleRecordingStreamRequest</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">streamId</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">signal</span><span class="tsd-signature-symbol">?:</span> <a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal" class="tsd-signature-type external" target="_blank">AbortSignal</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">AsyncIterable</span><span class="tsd-signature-symbol">&lt;</span><a href="RecordingPacket.html" class="tsd-signature-type tsd-kind-interface">RecordingPacket</a><span class="tsd-signature-symbol">&gt;</span><a href="#handlerecordingstreamrequest-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>This method is called to stream the next recording event.
 It is guaranteed that there is only ever one ongoing recording stream request at a time.</p>
 <p>When this method is called return the currently ongoing (or next in case of a potentially queued)
-recording via an <code>AsyncGenerator</code>. Every <code>yield</code> of the generator represents a complete recording <code>packet</code>.
+recording as an async iterable, an async generator being the usual form. Every value it yields represents a complete recording <code>packet</code>.
 The first packet MUST always be the <a href="../enums/PacketDataType.html#media_initialization" class="tsd-kind-enum-member">PacketDataType.MEDIA_INITIALIZATION</a> packet.
 Any following packet will transport the actual mp4 fragments in <a href="../enums/PacketDataType.html#media_fragment" class="tsd-kind-enum-member">PacketDataType.MEDIA_FRAGMENT</a> packets,
 starting with the content of the prebuffer. Every <a href="../enums/PacketDataType.html#media_fragment" class="tsd-kind-enum-member">PacketDataType.MEDIA_FRAGMENT</a> starts with a key frame
 and must not be longer than the specified duration set via the <code>CameraRecordingConfiguration.mediaContainerConfiguration.fragmentLength</code>
 <strong>selected</strong> by the HomeKit Controller in <a href="#updaterecordingconfiguration" class="tsd-kind-method">updateRecordingConfiguration</a>.</p>
-<p>NOTE: You MUST respect the value of <a href="../classes/Characteristic.html#recordingaudioactive" class="tsd-kind-property">Characteristic.RecordingAudioActive</a> characteristic of the <a href="../classes/Service.html#cameraoperatingmode" class="tsd-kind-property">Service.CameraOperatingMode</a>
+<p>NOTE: You MUST respect the value of <a href="../classes/Characteristic.html#recordingaudioactive" class="tsd-kind-property">Characteristic.RecordingAudioActive</a> characteristic of the <a href="../classes/Service.html#camerarecordingmanagement" class="tsd-kind-property">Service.CameraRecordingManagement</a>
 service. When the characteristic is set to false you MUST NOT include audio in the mp4 fragments. You can access the characteristic via
-the <code>CameraController.recordingManagement.operatingModeService</code> property.</p>
+the <code>CameraController.recordingManagement.recordingManagementService</code> property. A change of it during a recording is told through the
+controller's <code>operating-mode-change</code> event, as the field <code>recordingAudioActive</code>.</p>
 <p>You might throw an error in this method if encountering a non-recoverable state.
 You may throw a <a href="../classes/HDSProtocolError.html" class="tsd-kind-class">HDSProtocolError</a> to manually define the <a href="../enums/HDSProtocolSpecificErrorReason.html" class="tsd-kind-enum">HDSProtocolSpecificErrorReason</a> for the <code>DATA_SEND</code> <code>CLOSE</code> event.</p>
 <p>There are three ways an ongoing recording stream can be closed:</p>
 <ul>
 <li>Closed by the Accessory: There are no further fragments to transmit. The delegate MUST signal this by setting <a href="RecordingPacket.html#islast" class="tsd-kind-property">RecordingPacket.isLast</a>
-to <code>true</code>. Once the HomeKit Controller receives this last fragment it will call <a href="#acknowledgestream" class="tsd-kind-method">acknowledgeStream</a> to notify the accessory about
-the successful transmission.</li>
+to <code>true</code>. HAP has the HomeKit Controller acknowledge this last fragment through <a href="#acknowledgestream" class="tsd-kind-method">acknowledgeStream</a>, and hubs have been seen to send no
+acknowledgment: the stream then ends through <a href="#closerecordingstream" class="tsd-kind-method">closeRecordingStream</a>, at the hub's close with the reason TIMEOUT or at the library's own close as
+cancelled once its close wait has passed.</li>
 <li>Closed by the HomeKit Controller (expectedly): After the event trigger has been reset, the accessory continues to stream fragments.
 At some point the HomeKit Controller will decide to shut down the stream by calling <a href="#closerecordingstream" class="tsd-kind-method">closeRecordingStream</a> with a reason
 of <a href="../enums/HDSProtocolSpecificErrorReason.html#normal" class="tsd-kind-enum-member">HDSProtocolSpecificErrorReason.NORMAL</a>.</li>
 <li>Closed by the HomeKit Controller (unexpectedly): A HomeKit Controller might at any point decide to close a recording stream
 if it encounters erroneous state. This is signaled by a call to <a href="#closerecordingstream" class="tsd-kind-method">closeRecordingStream</a> with the respective reason.</li>
 </ul>
-<p>Once a close of stream is signaled, the <code>AsyncGenerator</code> function must return gracefully.</p>
-<p>For more information about <code>AsyncGenerator</code>s you might have a look at:
+<p>HAP-NodeJS takes one iterator from the async iterable and consumes it as <code>for await</code> does, and when a stream closes before the iterable ends it
+closes that iterator through its optional <code>return</code> method, which an async generator answers by running its <code>finally</code> blocks.
+Once a close of stream is signaled, the async iterable must end gracefully.</p>
+<p>For more information about async iterables you might have a look at:
 <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/for-await...of">https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/for-await...of</a></p>
-<p>NOTE: HAP-NodeJS guarantees that this method is only called with a valid selected <a href="CameraRecordingConfiguration.html" class="tsd-kind-interface">CameraRecordingConfiguration</a>.</p>
+<p>NOTE: HAP-NodeJS guarantees that this method is only called with a valid selected <a href="CameraRecordingConfiguration.html" class="tsd-kind-interface">CameraRecordingConfiguration</a> on a camera that gives the
+legacy recording options.</p>
 <p>NOTE: Don't rely on the streamId for unique identification. Two <a href="../classes/DataStreamConnection.html" class="tsd-kind-class">DataStreamConnection</a>s might share the same identifier space.</p>
 </div>
 <div class="tsd-parameters">
@@ -147,11 +185,13 @@ if it encounters erroneous state. This is signaled by a call to <a href="#closer
 </div></li>
 <li><span><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">signal</span>: <a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal" class="tsd-signature-type external" target="_blank">AbortSignal</a></span>
 <div class="tsd-comment tsd-typography"><p>An optional <a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal">AbortSignal</a> that is aborted when the recording stream is closed. Delegates can use this to interrupt pending async
-operations (e.g. pacing delays) for immediate cleanup, rather than waiting for <a href="#closerecordingstream" class="tsd-kind-method">closeRecordingStream</a> to be called.</p>
+operations (e.g. pacing delays) for immediate cleanup, rather than waiting for <a href="#closerecordingstream" class="tsd-kind-method">closeRecordingStream</a> to be called. A listener on the signal runs
+outside the library's guard: a throw from it is an uncaught exception that ends the process. A child process started with the signal raises an
+error when the signal aborts, which ends the process where the plugin listens for no <code>error</code> on that child process.</p>
 </div></li></ul></div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">AsyncGenerator</span><span class="tsd-signature-symbol">&lt;</span><a href="RecordingPacket.html" class="tsd-signature-type tsd-kind-interface">RecordingPacket</a><span class="tsd-signature-symbol">&gt;</span></h4><aside class="tsd-sources">
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">AsyncIterable</span><span class="tsd-signature-symbol">&lt;</span><a href="RecordingPacket.html" class="tsd-signature-type tsd-kind-interface">RecordingPacket</a><span class="tsd-signature-symbol">&gt;</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L297">lib/controller/CameraController.ts:297</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L906">lib/controller/CameraController.ts:906</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="updaterecordingactive"><span>update<wbr/>Recording<wbr/>Active</span><a href="#updaterecordingactive" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -182,7 +222,7 @@ to avoid any unnecessary and potentially expensive reconfigurations.</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L234">lib/controller/CameraController.ts:234</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L836">lib/controller/CameraController.ts:836</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="updaterecordingconfiguration"><span>update<wbr/>Recording<wbr/>Configuration</span><a href="#updaterecordingconfiguration" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -209,7 +249,7 @@ even if recording is still enabled for the camera.</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L253">lib/controller/CameraController.ts:253</a></li></ul></aside></div></li></ul></section></section></details></div>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L855">lib/controller/CameraController.ts:855</a></li></ul></aside></div></li></ul></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

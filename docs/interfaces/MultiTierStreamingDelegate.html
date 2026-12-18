@@ -1,0 +1,190 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>MultiTierStreamingDelegate | @homebridge/hap-nodejs</title><meta name="description" content="Documentation for @homebridge/hap-nodejs"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="../index.html" class="title">@homebridge/hap-nodejs</a>
+<div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog><a href="#" class="tsd-widget menu" id="tsd-toolbar-menu-trigger" data-toggle="menu" aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-menu"></use></svg></a></div></header>
+<div class="container container-main">
+<div class="col-content">
+<div class="tsd-page-title">
+<ul class="tsd-breadcrumb" aria-label="Breadcrumb">
+<li><a href="" aria-current="page">MultiTierStreamingDelegate</a></li></ul>
+<h1>Interface MultiTierStreamingDelegate</h1></div>
+<section class="tsd-panel tsd-comment">
+<div class="tsd-comment tsd-typography"><p>The encoder side of multi-tier streaming: the plugin starts and stops each video tier's encoding as consumers come and go, and writes each encoding's
+stream, picture and sound together, to the tier's <a href="TierStream.html" class="tsd-kind-interface">TierStream</a>. The library owns every session. The delegate never sees one, and the sensor's
+audio tier, which describes the sound the sensor's streams carry, raises no demand of its own. A rejection of the promise a method returns is a
+<code>plugin-failure</code> problem on the camera's channel, printed where nothing subscribes.</p>
+<p>A tier's joiners are the viewers at home and from away, which the tier's one pacer sends the stream to, and the library itself, which holds a tier
+with no viewer while the camera is in service, its accessory published and its source not stated away: each buffered tier the camera records while the
+user's switch allows recording, each tier it records on demand from a hub's recording open while a recording is open or motion is detected, and each
+tier marked <a href="CameraVideoTierOptions.html#keeprunning" class="tsd-kind-property">CameraVideoTierOptions.keepRunning</a> while the user's switch allows streaming. A stream's <a href="TierStream.html#reason" class="tsd-kind-property">TierStream.reason</a> names which of them
+raised its demand. An opening needs the tier's stream already running, its frames since the latest keyframe its pacer has released kept in its camera
+buffer: a view starts at once on a tier the library holds, but where that tier holds a recording's lead-up and no live keyframe yet, the view waits for
+the first live keyframe, while the first viewer of any other tier waits for that tier's stream to start and bring its first keyframe. A plugin marks a tier
+<code>keepRunning</code> when its views should start at once, at the cost of that tier's encoding running while nobody watches, and leaves unmarked a tier whose
+encoding costs too much to run unwatched.</p>
+<p>Each tier's encoding is expected to stay within its tier's bitrates, those an offered tier advertises and a tier whose use is <code>'record'</code> states as
+its own. A heavier stream is accepted and never refused, at the cost <a href="TierStream.html" class="tsd-kind-interface">TierStream</a> sets out for the views on it.</p>
+</div></section>
+<div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">MultiTierStreamingDelegate</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-call-signature" href="#talkbackstarted-1">talkbackStarted</a><span class="tsd-signature-symbol">?</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">talker</span><span class="tsd-signature-symbol">:</span> <a href="Talker.html" class="tsd-signature-type tsd-kind-interface">Talker</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="TalkbackSink.html" class="tsd-signature-type tsd-kind-interface">TalkbackSink</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#tierdemandstarted-1">tierDemandStarted</a><span class="tsd-signature-symbol">(</span><br/>        <span class="tsd-kind-parameter">stream</span><span class="tsd-signature-symbol">:</span> <a href="TierStream.html" class="tsd-signature-type tsd-kind-interface">TierStream</a><span class="tsd-signature-symbol">,</span><br/>        <span class="tsd-kind-parameter">signal</span><span class="tsd-signature-symbol">:</span> <a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal" class="tsd-signature-type external" target="_blank">AbortSignal</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/StreamingOptions.ts#L353">lib/camera/StreamingOptions.ts:353</a></li></ul></aside>
+<section class="tsd-panel-group tsd-index-group">
+<section class="tsd-panel tsd-index-panel">
+<details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h5 class="tsd-index-heading uppercase">Index</h5></summary>
+<div class="tsd-accordion-details">
+<section class="tsd-index-section">
+<h3 class="tsd-index-heading tsd-anchor-link" id="methods">Methods<a href="#methods" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-index-list"><a href="#talkbackstarted" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>talkback<wbr/>Started?</span></a>
+<a href="#tierdemandstarted" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>tier<wbr/>Demand<wbr/>Started</span></a>
+</div></section></div></details></section></section>
+<details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
+<section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="talkbackstarted"><code class="tsd-tag">Optional</code><span>talkback<wbr/>Started</span><a href="#talkbackstarted" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures">
+<li class="">
+<div class="tsd-signature tsd-anchor-link" id="talkbackstarted-1"><span class="tsd-kind-call-signature">talkbackStarted</span><span class="tsd-signature-symbol">?</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">talker</span><span class="tsd-signature-symbol">:</span> <a href="Talker.html" class="tsd-signature-type tsd-kind-interface">Talker</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="TalkbackSink.html" class="tsd-signature-type tsd-kind-interface">TalkbackSink</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span><a href="#talkbackstarted-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Called once for each talker, at home at a session's first talkback packet and from away at the first packet that says voice of each viewer the library
+follows, a browser's on a view sent without SFrame among them, with the talker's <a href="Talker.html" class="tsd-kind-interface">Talker</a>, and answers the sink that packet and every later one
+of that talker is written to, until the talker's talkback ends. At home that packet is the first that authenticates under the controller's audio key,
+and from away it is the first whose own Opus says voice, by the speech layer's voice flag or the transform layer's silence flag, which a device sends
+as its talk goes on and before the first word. The silence a viewer sends as a view opens starts nothing. A viewer whose key the hub removes in one
+update and writes again in a later one is a new talker. While the camera's Speaker is muted the library writes no talkback packet to a sink and starts
+none, at home and from away: no packet starts a talker, and a sink already started stays started and is written again once the Speaker is unmuted. The
+call returns at once and takes no signal, since the library waits on nothing it answers. A plugin whose decoder takes time to start buffers or drops
+inside its sink.</p>
+<p>The call registers on its talker what it makes for the talker, as it makes it, through <a href="ResourceScope.html#use" class="tsd-kind-method">ResourceScope.use</a> and <a href="ResourceScope.html#defer" class="tsd-kind-method">ResourceScope.defer</a>, and
+the library releases every registration once where the talker's talkback ends, as <a href="Talker.html" class="tsd-kind-interface">Talker</a> sets out. It answers the sink itself, and every other
+answer declines talkback for that talker: an answer of nothing, <code>undefined</code> among them; a throw, and an answer whose <code>then</code> throws when read, each a
+<code>plugin-failure</code> problem on the camera's channel as the call's failure; a promise, reported as such a problem once, which the library never awaits and
+whose sink it never writes; and an answer with no <code>write</code> function, reported as such a problem once. Each decline releases what the call registered,
+and what a promise's function registers after it is released as it is registered. A declined talker's later talkback packets are dropped, and a
+decline lasts the talker's whole time in the view, at home its session and from away for as long as the session holds a sealing viewer's key, a key
+replaced under its ID included, or a browser's whole view, and the library asks no second time. A delegate without this method takes no talkback at
+all. A camera publishes its Speaker exactly when its delegate has this method: a controller at home offers talkback to that camera, and a plugin builds
+each camera's delegate with the method where the camera has a speaker and without it elsewhere.</p>
+</div>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">talker</span>: <a href="Talker.html" class="tsd-signature-type tsd-kind-interface">Talker</a></span>
+<div class="tsd-comment tsd-typography"><p>The talker's handle, which carries the sensor's UUID and takes what the call registers.</p>
+</div></li></ul></div>
+<h4 class="tsd-returns-title">Returns <a href="TalkbackSink.html" class="tsd-signature-type tsd-kind-interface">TalkbackSink</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span></h4><p>The talker's sink, or <code>undefined</code> to decline.</p>
+
+<div class="tsd-comment tsd-typography">
+<div class="tsd-tag-example">
+<h4 class="tsd-anchor-link" id="example">Example<a href="#example" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>A delegate given the method only for a camera that has a speaker, which means a camera without one publishes no Speaker:</p>
+<pre><code class="ts"><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-8">delegate</span><span class="hl-1">: </span><span class="hl-6">MultiTierStreamingDelegate</span><span class="hl-1"> = {</span><br/><span class="hl-1">  </span><span class="hl-0">tierDemandStarted</span><span class="hl-3">:</span><span class="hl-1"> </span><span class="hl-4">async</span><span class="hl-1"> (</span><span class="hl-3">stream</span><span class="hl-1">: </span><span class="hl-6">TierStream</span><span class="hl-1">, </span><span class="hl-3">signal</span><span class="hl-1">: </span><span class="hl-6">AbortSignal</span><span class="hl-1">): </span><span class="hl-6">Promise</span><span class="hl-1">&lt;</span><span class="hl-6">void</span><span class="hl-1">&gt; </span><span class="hl-4">=&gt;</span><span class="hl-1"> </span><span class="hl-5">await</span><span class="hl-1"> </span><span class="hl-3">device</span><span class="hl-1">.</span><span class="hl-0">openFeed</span><span class="hl-1">(</span><span class="hl-3">stream</span><span class="hl-1">, { </span><span class="hl-3">signal</span><span class="hl-1"> }),</span><br/><span class="hl-1">}</span><br/><br/><span class="hl-5">if</span><span class="hl-1"> (</span><span class="hl-3">device</span><span class="hl-1">.</span><span class="hl-3">hasSpeaker</span><span class="hl-1">) {</span><br/><span class="hl-1">  </span><span class="hl-3">delegate</span><span class="hl-1">.</span><span class="hl-0">talkbackStarted</span><span class="hl-1"> = (</span><span class="hl-3">talker</span><span class="hl-1">: </span><span class="hl-6">Talker</span><span class="hl-1">): </span><span class="hl-6">TalkbackSink</span><span class="hl-1"> </span><span class="hl-4">=&gt;</span><span class="hl-1"> </span><span class="hl-3">talker</span><span class="hl-1">.</span><span class="hl-0">use</span><span class="hl-1">(</span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-0">TalkbackDecoder</span><span class="hl-1">(</span><span class="hl-3">talker</span><span class="hl-1">.</span><span class="hl-3">sensorUUID</span><span class="hl-1">))</span><br/><span class="hl-1">}</span>
+</code><button type="button">Copy</button></pre>
+
+</div>
+<div class="tsd-tag-example">
+<h4 class="tsd-anchor-link" id="example-1">Example<a href="#example-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>A decoder class whose instance is the sink, registered on the talker and answered in one line:</p>
+<pre><code class="ts"><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-8">delegate</span><span class="hl-1"> = {</span><br/><span class="hl-1">  </span><span class="hl-0">talkbackStarted</span><span class="hl-3">:</span><span class="hl-1"> (</span><span class="hl-3">talker</span><span class="hl-1">: </span><span class="hl-6">Talker</span><span class="hl-1">): </span><span class="hl-6">TalkbackSink</span><span class="hl-1"> </span><span class="hl-4">=&gt;</span><span class="hl-1"> </span><span class="hl-3">talker</span><span class="hl-1">.</span><span class="hl-0">use</span><span class="hl-1">(</span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-0">TalkbackDecoder</span><span class="hl-1">(</span><span class="hl-3">talker</span><span class="hl-1">.</span><span class="hl-3">sensorUUID</span><span class="hl-1">)),</span><br/><span class="hl-1">}</span>
+</code><button type="button">Copy</button></pre>
+
+</div>
+<div class="tsd-tag-example">
+<h4 class="tsd-anchor-link" id="example-2">Example<a href="#example-2" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>A decoder with a stop of its own, registered on the talker, and a sink that writes to it:</p>
+<pre><code class="ts"><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-8">delegate</span><span class="hl-1"> = {</span><br/><span class="hl-1">  </span><span class="hl-0">talkbackStarted</span><span class="hl-3">:</span><span class="hl-1"> (</span><span class="hl-3">talker</span><span class="hl-1">: </span><span class="hl-6">Talker</span><span class="hl-1">): </span><span class="hl-6">TalkbackSink</span><span class="hl-1"> </span><span class="hl-4">=&gt;</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-8">decoder</span><span class="hl-1"> = </span><span class="hl-0">startDecoder</span><span class="hl-1">(</span><span class="hl-3">talker</span><span class="hl-1">.</span><span class="hl-3">sensorUUID</span><span class="hl-1">)</span><br/><br/><span class="hl-1">    </span><span class="hl-3">talker</span><span class="hl-1">.</span><span class="hl-0">defer</span><span class="hl-1">(() </span><span class="hl-4">=&gt;</span><span class="hl-1"> </span><span class="hl-3">decoder</span><span class="hl-1">.</span><span class="hl-0">stop</span><span class="hl-1">())</span><br/><br/><span class="hl-1">    </span><span class="hl-5">return</span><span class="hl-1"> { </span><span class="hl-0">write</span><span class="hl-3">:</span><span class="hl-1"> (</span><span class="hl-3">packet</span><span class="hl-1">: </span><span class="hl-6">Buffer</span><span class="hl-1">) </span><span class="hl-4">=&gt;</span><span class="hl-1"> </span><span class="hl-3">decoder</span><span class="hl-1">.</span><span class="hl-0">send</span><span class="hl-1">(</span><span class="hl-3">packet</span><span class="hl-1">) }</span><br/><span class="hl-1">  },</span><br/><span class="hl-1">}</span>
+</code><button type="button">Copy</button></pre>
+
+</div></div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/StreamingOptions.ts#L488">lib/camera/StreamingOptions.ts:488</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="tierdemandstarted"><span>tier<wbr/>Demand<wbr/>Started</span><a href="#tierdemandstarted" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures">
+<li class="">
+<div class="tsd-signature tsd-anchor-link" id="tierdemandstarted-1"><span class="tsd-kind-call-signature">tierDemandStarted</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">stream</span><span class="tsd-signature-symbol">:</span> <a href="TierStream.html" class="tsd-signature-type tsd-kind-interface">TierStream</a><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">signal</span><span class="tsd-signature-symbol">:</span> <a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal" class="tsd-signature-type external" target="_blank">AbortSignal</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span><a href="#tierdemandstarted-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Called when a video tier gains its first joiner, which the stream's <a href="TierStream.html#reason" class="tsd-kind-property">TierStream.reason</a> names, its demand carrying the tier's picture and the
+sound that comes in its stream. A consumer joins a tier in one step: one of the picture that finds a keyframe the tier's pacer has released in the
+tier's camera buffer is handed the pictures from the latest such keyframe on and then each picture the pacer releases, and any other is sent each
+sample the pacer releases from its join on, a picture from the next keyframe, as <a href="TierStream.html" class="tsd-kind-interface">TierStream</a> sets out. A stream written inside the call reaches
+every consumer joined by the time it is released, the one whose join raised the demand among them, an RTP session whose Start raised it too, but for
+a recording's lead-up, which the recording alone reads. A rejection of the promise refuses the demand: each join waiting on it is refused, the
+stream ignores every write and what the start registered on it is released. A start not settled within 30 seconds of its call, whoever joined the
+tier since, is withdrawn: its signal is aborted and every join waiting on it is refused, as at a rejection. No RTP session's Start waits on a start:
+it is answered once its session has joined the tier.</p>
+<p>Each view and each tier the library holds that loses its tier, to a refused or withdrawn start or a failed stream, stays and asks for the tier again
+on the tier's one schedule, which calls this method once a round however many of them wait: the first round a second after the loss, and each later
+one at twice the wait before it, up to 30 seconds, the wait starting over at each keyframe picture the tier's stream hands over. A round's stream
+states the reason of the library's own hold wherever that hold waits, and <code>'view'</code> otherwise.</p>
+<p>A started stream is held to its silence bounds, whoever joined the tier: its first picture within 30 seconds of the start's settling, a picture written
+inside the call counting, and each later picture within 10 seconds of the one before. Sound counts for neither. A stream that misses a bound fails
+the tier as <a href="TierStream.html#fail" class="tsd-kind-method">TierStream.fail</a> does, each view and each tier the library holds asking for it again, and the first join after the last release
+raises a fresh demand and calls this method again. The tier's silence is told by one <code>stream-failed</code> problem, and by none more until the tier hands
+over a picture again. A source stated reconnecting through <a href="../classes/CameraController.html#updatesourcestate" class="tsd-kind-method">CameraController.updateSourceState</a> holds a running stream for 30 seconds from the
+statement, once, until its next picture.</p>
+<p>The start registers on its stream what it makes, as it makes it, through <a href="ResourceScope.html#use" class="tsd-kind-method">ResourceScope.use</a> and <a href="ResourceScope.html#defer" class="tsd-kind-method">ResourceScope.defer</a>, and the library
+releases every registration once, where the demand ends, whichever way it ends: as the tier loses its last joiner, at a refused start and at a
+withdrawal, after which the stream ignores a write. The library ends every demand of a camera as the camera goes out of service, its accessory
+unpublished, destroyed or taken off its bridge or its source stated away, releasing what each start registered, which is why a plugin writes no shutdown code
+for it: Homebridge's shutdown unpublishes every accessory before its plugins hear the shutdown event. The start's answer is read for when it settles,
+and for nothing else: a settled value other than nothing is one <code>plugin-failure</code> problem, the delegate's failure, and nothing is released for it,
+since what a start makes is released through its registration alone. A later start of the same tier can arrive in the turn the last demand's cleanups
+were called, and the rest of an asynchronous cleanup can overlap it.</p>
+<p>The signal is aborted only where the library stops waiting on a start still pending, as it withdraws the demand at the start's bound, at a reset, at
+the camera's removal and as the camera goes out of service, and never once the library has read the start settled, which for a start that answers at
+once is a microtask after it returns: such a start may leave the signal unread, and one that awaits hands it to what it awaits. A start cut while it
+is pending has its signal aborted first and then what it registered released, while its own code may still be running: a start whose every wait takes
+the signal has stopped by then, and one that waits on something that takes no signal calls <code>signal.throwIfAborted()</code> after that wait, before it
+touches what it registered. A rejection that follows that abort raises no problem. A listener on the signal runs outside the library's guard: a
+throw from it is an uncaught exception that ends the process. A child process started with the signal raises an error when the signal aborts,
+which ends the process where the plugin listens for no <code>error</code> on that child process.</p>
+</div>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">stream</span>: <a href="TierStream.html" class="tsd-signature-type tsd-kind-interface">TierStream</a></span>
+<div class="tsd-comment tsd-typography"><p>The handle the tier's stream is written through, which carries its tier and takes what the start registers.</p>
+</div></li>
+<li><span><span class="tsd-kind-parameter">signal</span>: <a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal" class="tsd-signature-type external" target="_blank">AbortSignal</a></span>
+<div class="tsd-comment tsd-typography"><p>Aborted where the library stops waiting on the start while it is pending.</p>
+</div></li></ul></div>
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span></h4><p>Nothing, or a promise of nothing.</p>
+
+<div class="tsd-comment tsd-typography">
+<div class="tsd-tag-example">
+<h4 class="tsd-anchor-link" id="example-3">Example<a href="#example-3" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>A start that spawns the tier's encoder and registers the process, which the library kills at the demand's end through its <code>[Symbol.dispose]</code>, and
+that fails the tier where the encoder cannot start or ends by itself. A signal that stops the plugin's process can reach its encoders too, and an
+encoder's exit can then come before the library has ended its stream: a plugin that has begun its own stop fails no tier for an exit after that.</p>
+<pre><code class="ts"><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-8">delegate</span><span class="hl-1"> = {</span><br/><span class="hl-1">  </span><span class="hl-0">tierDemandStarted</span><span class="hl-3">:</span><span class="hl-1"> (</span><span class="hl-3">stream</span><span class="hl-1">: </span><span class="hl-6">TierStream</span><span class="hl-1">): </span><span class="hl-6">void</span><span class="hl-1"> </span><span class="hl-4">=&gt;</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-8">encoder</span><span class="hl-1"> = </span><span class="hl-3">stream</span><span class="hl-1">.</span><span class="hl-0">use</span><span class="hl-1">(</span><span class="hl-0">spawn</span><span class="hl-1">(</span><span class="hl-2">&#39;ffmpeg&#39;</span><span class="hl-1">, </span><span class="hl-0">argsFor</span><span class="hl-1">(</span><span class="hl-3">stream</span><span class="hl-1">.</span><span class="hl-3">tier</span><span class="hl-1">)))</span><br/><br/><span class="hl-1">    </span><span class="hl-3">encoder</span><span class="hl-1">.</span><span class="hl-0">on</span><span class="hl-1">(</span><span class="hl-2">&#39;error&#39;</span><span class="hl-1">, (</span><span class="hl-3">error</span><span class="hl-1">: </span><span class="hl-6">Error</span><span class="hl-1">) </span><span class="hl-4">=&gt;</span><span class="hl-1"> </span><span class="hl-3">stream</span><span class="hl-1">.</span><span class="hl-0">fail</span><span class="hl-1">(</span><span class="hl-3">error</span><span class="hl-1">.</span><span class="hl-3">message</span><span class="hl-1">))</span><br/><span class="hl-1">    </span><span class="hl-3">encoder</span><span class="hl-1">.</span><span class="hl-0">on</span><span class="hl-1">(</span><span class="hl-2">&#39;exit&#39;</span><span class="hl-1">, (</span><span class="hl-3">code</span><span class="hl-1">, </span><span class="hl-3">signal</span><span class="hl-1">) </span><span class="hl-4">=&gt;</span><span class="hl-1"> </span><span class="hl-3">stream</span><span class="hl-1">.</span><span class="hl-0">fail</span><span class="hl-1">(</span><span class="hl-2">`The encoder ended with </span><span class="hl-4">${</span><span class="hl-3">signal</span><span class="hl-11"> </span><span class="hl-1">??</span><span class="hl-11"> </span><span class="hl-2">`code </span><span class="hl-4">${</span><span class="hl-3">code</span><span class="hl-4">}</span><span class="hl-2">`</span><span class="hl-4">}</span><span class="hl-2">.`</span><span class="hl-1">))</span><br/><span class="hl-1">    </span><span class="hl-3">encoder</span><span class="hl-1">.</span><span class="hl-3">stdout</span><span class="hl-1">.</span><span class="hl-0">on</span><span class="hl-1">(</span><span class="hl-2">&#39;data&#39;</span><span class="hl-1">, (</span><span class="hl-3">chunk</span><span class="hl-1">: </span><span class="hl-6">Buffer</span><span class="hl-1">) </span><span class="hl-4">=&gt;</span><span class="hl-1"> </span><span class="hl-3">stream</span><span class="hl-1">.</span><span class="hl-0">write</span><span class="hl-1">(</span><span class="hl-3">chunk</span><span class="hl-1">))</span><br/><span class="hl-1">  },</span><br/><span class="hl-1">}</span>
+</code><button type="button">Copy</button></pre>
+
+</div>
+<div class="tsd-tag-example">
+<h4 class="tsd-anchor-link" id="example-4">Example<a href="#example-4" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>A start that awaits a camera's feed, handing the wait its signal, and registers the feed's close once it has the feed:</p>
+<pre><code class="ts"><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-8">delegate</span><span class="hl-1"> = {</span><br/><span class="hl-1">  </span><span class="hl-0">tierDemandStarted</span><span class="hl-3">:</span><span class="hl-1"> </span><span class="hl-4">async</span><span class="hl-1"> (</span><span class="hl-3">stream</span><span class="hl-1">: </span><span class="hl-6">TierStream</span><span class="hl-1">, </span><span class="hl-3">signal</span><span class="hl-1">: </span><span class="hl-6">AbortSignal</span><span class="hl-1">): </span><span class="hl-6">Promise</span><span class="hl-1">&lt;</span><span class="hl-6">void</span><span class="hl-1">&gt; </span><span class="hl-4">=&gt;</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-8">feed</span><span class="hl-1"> = </span><span class="hl-5">await</span><span class="hl-1"> </span><span class="hl-3">camera</span><span class="hl-1">.</span><span class="hl-0">openFeed</span><span class="hl-1">(</span><span class="hl-3">stream</span><span class="hl-1">.</span><span class="hl-3">tier</span><span class="hl-1">, { </span><span class="hl-3">signal</span><span class="hl-1"> })</span><br/><br/><span class="hl-1">    </span><span class="hl-3">stream</span><span class="hl-1">.</span><span class="hl-0">defer</span><span class="hl-1">(() </span><span class="hl-4">=&gt;</span><span class="hl-1"> </span><span class="hl-3">feed</span><span class="hl-1">.</span><span class="hl-0">close</span><span class="hl-1">())</span><br/><span class="hl-1">    </span><span class="hl-3">feed</span><span class="hl-1">.</span><span class="hl-0">on</span><span class="hl-1">(</span><span class="hl-2">&#39;segment&#39;</span><span class="hl-1">, (</span><span class="hl-3">segment</span><span class="hl-1">: </span><span class="hl-6">Buffer</span><span class="hl-1">) </span><span class="hl-4">=&gt;</span><span class="hl-1"> </span><span class="hl-3">stream</span><span class="hl-1">.</span><span class="hl-0">write</span><span class="hl-1">(</span><span class="hl-3">segment</span><span class="hl-1">))</span><br/><span class="hl-1">  },</span><br/><span class="hl-1">}</span>
+</code><button type="button">Copy</button></pre>
+
+</div></div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/StreamingOptions.ts#L428">lib/camera/StreamingOptions.ts:428</a></li></ul></aside></div></li></ul></section></section></details></div>
+<div class="col-sidebar">
+<div class="page-menu">
+<div class="tsd-navigation settings">
+<details class="tsd-accordion"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>Settings</h3></summary>
+<div class="tsd-accordion-details">
+<div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span>
+<ul id="tsd-filter-options">
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li></ul></div>
+<div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
+<details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>On This Page</h3></summary>
+<div class="tsd-accordion-details">
+<details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Methods</summary>
+<div><a href="#talkbackstarted"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>talkback<wbr/>Started</span></a><a href="#tierdemandstarted"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>tier<wbr/>Demand<wbr/>Started</span></a></div></details></div></details></div>
+<div class="site-menu">
+<nav class="tsd-navigation"><a href="../modules.html">@homebridge/hap-nodejs</a>
+<ul class="tsd-small-nested-navigation" id="tsd-nav-container">
+<li>Loading...</li></ul></nav></div></div></div><footer></footer>
+<div class="overlay"></div></body></html>

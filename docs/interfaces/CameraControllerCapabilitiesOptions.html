@@ -1,0 +1,113 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>CameraControllerCapabilitiesOptions | @homebridge/hap-nodejs</title><meta name="description" content="Documentation for @homebridge/hap-nodejs"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="../index.html" class="title">@homebridge/hap-nodejs</a>
+<div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog><a href="#" class="tsd-widget menu" id="tsd-toolbar-menu-trigger" data-toggle="menu" aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-menu"></use></svg></a></div></header>
+<div class="container container-main">
+<div class="col-content">
+<div class="tsd-page-title">
+<ul class="tsd-breadcrumb" aria-label="Breadcrumb">
+<li><a href="" aria-current="page">CameraControllerCapabilitiesOptions</a></li></ul>
+<h1>Interface CameraControllerCapabilitiesOptions</h1></div>
+<section class="tsd-panel tsd-comment">
+<div class="tsd-comment tsd-typography"><p>The options of a camera with the camera capabilities block, which streams through the block's multi-tier and WebRTC services and records from its camera
+buffer unless the block's <code>recording</code> is <code>false</code>. The camera controller's constructor throws a <code>TypeError</code> for a top-level <code>recording</code>, whatever its
+value, <code>delegate</code>, <code>streamingOptions</code> or <code>cameraStreamCount</code> given beside the block, and for a camera with the block that records whose <code>sensors.motion</code>
+is missing or <code>false</code>, unless the camera is a doorbell.</p>
+<p>Such a camera reports through Node's diagnostics channels. Each of its problems, a failure of the plugin's code or of the library's own among them, is a
+<a href="../types/CameraProblem.html" class="tsd-kind-type-alias">CameraProblem</a> published on the camera's channel, which a plugin hears through <a href="../functions/onCameraProblem.html" class="tsd-kind-function">onCameraProblem</a> and a tool through the channel
+<a href="../functions/cameraProblemsChannel.html" class="tsd-kind-function">cameraProblemsChannel</a> names, each by the UUID of the camera's accessory. Where that channel has no subscriber, the library prints the problem's
+sentence at its level, opened by the camera's name in brackets, or bare while the camera holds no accessory yet. A problem raised while the camera
+restores its saved state before its accessory hands it a context is held and reported once that context arrives, or bare at the end of that step where
+none arrives. Every other line of its own is a debug event on the channel named exactly as its debug name, <code>HAP-NodeJS:Camera:Tier</code> among them, which
+every camera shares: each event carries <code>accessoryUUID</code>, absent while the camera holds no accessory, <code>kind</code> and <code>sentence</code> by promise, and every field of
+these events is promised too: <code>recording-ended</code> on <code>HAP-NodeJS:Camera:BufferRecorder</code> carries <code>dropped</code>, <code>outcome</code>, <code>seconds</code>, <code>segments</code>, <code>sensorUUID</code>,
+<code>streamId</code> and <code>tierIds</code>, its <code>seconds</code> the length of the video in the segments it counts, the prebuffer among them where the camera keeps one, and
+<code>reason</code>, the reason a hub named as it closed the recording, present only where a hub's close ended it, and <code>clip-finalized</code> on
+<code>HAP-NodeJS:Camera:CMAFRecording</code> carries <code>clipID</code>, <code>seconds</code> and <code>segments</code>, its <code>seconds</code> the durations its media playlist states for the segments it
+uploaded, summed. A sentence's wording is never a promise, and every other event's kind and details are free to change in any release. The library
+prints each event's sentence under the debug name it is published on, where the DEBUG setting named that name as the library loaded. A subscriber on
+such a channel is called inside the library's own work as each event is published, as <a href="../functions/cameraProblemsChannel.html" class="tsd-kind-function">cameraProblemsChannel</a> states of a camera's problems
+channel: it must not call back into the camera, and a throw from it is an uncaught exception, which ends a Homebridge bridge. The recording
+management's lines that every camera writes, a recording stream's and those under <code>HAP-NodeJS:HKSV</code> among them, reach the console and the debug
+package as a camera without the block writes them.</p>
+</div></section>
+<div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">CameraControllerCapabilitiesOptions</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#cameracapabilities">cameraCapabilities</a><span class="tsd-signature-symbol">:</span> <a href="CameraCapabilitiesOptions.html" class="tsd-signature-type tsd-kind-interface">CameraCapabilitiesOptions</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#camerastreamcount">cameraStreamCount</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#delegate">delegate</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#recording">recording</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#sensors">sensors</a><span class="tsd-signature-symbol">?:</span> <a href="CameraSensorOptions.html" class="tsd-signature-type tsd-kind-interface">CameraSensorOptions</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#streamingoptions">streamingOptions</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L517">lib/controller/CameraController.ts:517</a></li></ul></aside>
+<section class="tsd-panel-group tsd-index-group">
+<section class="tsd-panel tsd-index-panel">
+<details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h5 class="tsd-index-heading uppercase">Index</h5></summary>
+<div class="tsd-accordion-details">
+<section class="tsd-index-section">
+<h3 class="tsd-index-heading tsd-anchor-link" id="properties">Properties<a href="#properties" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-index-list"><a href="#cameracapabilities" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>camera<wbr/>Capabilities</span></a>
+<a href="#camerastreamcount" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>camera<wbr/>Stream<wbr/>Count?</span></a>
+<a href="#delegate" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>delegate?</span></a>
+<a href="#recording" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>recording?</span></a>
+<a href="#sensors" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>sensors?</span></a>
+<a href="#streamingoptions" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>streaming<wbr/>Options?</span></a>
+</div></section></div></details></section></section>
+<details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h2 class="tsd-anchor-link" id="properties-1">Properties<a href="#properties-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
+<section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="cameracapabilities"><span>camera<wbr/>Capabilities</span><a href="#cameracapabilities" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">cameraCapabilities</span><span class="tsd-signature-symbol">:</span> <a href="CameraCapabilitiesOptions.html" class="tsd-signature-type tsd-kind-interface">CameraCapabilitiesOptions</a></div>
+<div class="tsd-comment tsd-typography"><p>The camera's Camera Capabilities feature set, which a hub discovers through the <a href="../classes/Service.html#cameracapabilities" class="tsd-kind-property">Service.CameraCapabilities</a> service. A camera with it records
+from its camera buffer, as the block's own <code>recording</code> option sets out, and is advertised with its recording services, the
+<a href="../classes/Service.html#camerabuffermanagement" class="tsd-kind-property">Service.CameraBufferManagement</a>, <a href="../classes/Service.html#camerakeymanagement" class="tsd-kind-property">Service.CameraKeyManagement</a> and <a href="../classes/Service.html#cameraclientcertificatemanagement" class="tsd-kind-property">Service.CameraClientCertificateManagement</a> services among them,
+through which a hub provisions the camera and commands the uploads of the recordings it serves, unless that option is <code>false</code>, which records nothing
+and publishes none of them.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L525">lib/controller/CameraController.ts:525</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="camerastreamcount"><code class="tsd-tag">Optional</code><span>camera<wbr/>Stream<wbr/>Count</span><a href="#camerastreamcount" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">cameraStreamCount</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">undefined</span></div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L533">lib/controller/CameraController.ts:533</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="delegate"><code class="tsd-tag">Optional</code><span>delegate</span><a href="#delegate" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">delegate</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">undefined</span></div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L534">lib/controller/CameraController.ts:534</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="recording"><code class="tsd-tag">Optional</code><span>recording</span><a href="#recording" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">recording</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">undefined</span></div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L536">lib/controller/CameraController.ts:536</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="sensors"><code class="tsd-tag">Optional</code><span>sensors</span><a href="#sensors" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">sensors</span><span class="tsd-signature-symbol">?:</span> <a href="CameraSensorOptions.html" class="tsd-signature-type tsd-kind-interface">CameraSensorOptions</a></div>
+<div class="tsd-comment tsd-typography"><p>The camera's sensors, its motion sensor among them, which a camera with the block that records needs unless it is a doorbell.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L530">lib/controller/CameraController.ts:530</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="streamingoptions"><code class="tsd-tag">Optional</code><span>streaming<wbr/>Options</span><a href="#streamingoptions" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">streamingOptions</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">undefined</span></div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L535">lib/controller/CameraController.ts:535</a></li></ul></aside></section></section></details></div>
+<div class="col-sidebar">
+<div class="page-menu">
+<div class="tsd-navigation settings">
+<details class="tsd-accordion"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>Settings</h3></summary>
+<div class="tsd-accordion-details">
+<div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span>
+<ul id="tsd-filter-options">
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li></ul></div>
+<div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
+<details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>On This Page</h3></summary>
+<div class="tsd-accordion-details">
+<details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Properties</summary>
+<div><a href="#cameracapabilities"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>camera<wbr/>Capabilities</span></a><a href="#camerastreamcount"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>camera<wbr/>Stream<wbr/>Count</span></a><a href="#delegate"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>delegate</span></a><a href="#recording"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>recording</span></a><a href="#sensors"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>sensors</span></a><a href="#streamingoptions"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>streaming<wbr/>Options</span></a></div></details></div></details></div>
+<div class="site-menu">
+<nav class="tsd-navigation"><a href="../modules.html">@homebridge/hap-nodejs</a>
+<ul class="tsd-small-nested-navigation" id="tsd-nav-container">
+<li>Loading...</li></ul></nav></div></div></div><footer></footer>
+<div class="overlay"></div></body></html>

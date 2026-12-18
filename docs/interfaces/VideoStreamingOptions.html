@@ -12,7 +12,7 @@
 <h1>Interface VideoStreamingOptions</h1></div>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">VideoStreamingOptions</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#codec">codec</a><span class="tsd-signature-symbol">:</span> <a href="H264CodecParameters.html" class="tsd-signature-type tsd-kind-interface">H264CodecParameters</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#cvoid">cvoId</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#resolutions">resolutions</a><span class="tsd-signature-symbol">:</span> <a href="../types/Resolution.html" class="tsd-signature-type tsd-kind-type-alias">Resolution</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/RTPStreamManagement.ts#L305">lib/camera/RTPStreamManagement.ts:305</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/RTPStreamManagement.ts#L264">lib/camera/RTPStreamManagement.ts:264</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -31,17 +31,22 @@
 <h3 class="tsd-anchor-link" id="codec"><span>codec</span><a href="#codec" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">codec</span><span class="tsd-signature-symbol">:</span> <a href="H264CodecParameters.html" class="tsd-signature-type tsd-kind-interface">H264CodecParameters</a></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/RTPStreamManagement.ts#L306">lib/camera/RTPStreamManagement.ts:306</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/RTPStreamManagement.ts#L265">lib/camera/RTPStreamManagement.ts:265</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="cvoid"><code class="tsd-tag">Optional</code><span>cvo<wbr/>Id</span><a href="#cvoid" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">cvoId</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/RTPStreamManagement.ts#L308">lib/camera/RTPStreamManagement.ts:308</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/RTPStreamManagement.ts#L273">lib/camera/RTPStreamManagement.ts:273</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="resolutions"><span>resolutions</span><a href="#resolutions" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-signature"><span class="tsd-kind-property">resolutions</span><span class="tsd-signature-symbol">:</span> <a href="../types/Resolution.html" class="tsd-signature-type tsd-kind-type-alias">Resolution</a><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
+<div class="tsd-signature"><span class="tsd-kind-property">resolutions</span><span class="tsd-signature-symbol">:</span> <a href="../types/Resolution.html" class="tsd-signature-type tsd-kind-type-alias">Resolution</a><span class="tsd-signature-symbol">[]</span></div>
+<div class="tsd-comment tsd-typography"><p>Each size the camera streams, as its width, height and frame rate. Apple's devices read only the first 255 bytes of the list as HAP-NodeJS encodes it,
+which hold 14 to 16 sizes as the profiles, the levels and a CVO ID take more or less of them. HAP-NodeJS sends a list that fits as it is given, and a
+longer one in this order: each size R15 requires that the list offers, once at its highest frame rate, then 320x240 at 15 fps, which an Apple Watch
+selects, then every other size in the list's order. The camera warns of every size no device reads.</p>
+</div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/RTPStreamManagement.ts#L307">lib/camera/RTPStreamManagement.ts:307</a></li></ul></aside></section></section></details></div>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/RTPStreamManagement.ts#L272">lib/camera/RTPStreamManagement.ts:272</a></li></ul></aside></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

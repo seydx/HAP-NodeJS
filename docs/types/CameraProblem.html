@@ -1,0 +1,213 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>CameraProblem | @homebridge/hap-nodejs</title><meta name="description" content="Documentation for @homebridge/hap-nodejs"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="../index.html" class="title">@homebridge/hap-nodejs</a>
+<div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog><a href="#" class="tsd-widget menu" id="tsd-toolbar-menu-trigger" data-toggle="menu" aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-menu"></use></svg></a></div></header>
+<div class="container container-main">
+<div class="col-content">
+<div class="tsd-page-title">
+<ul class="tsd-breadcrumb" aria-label="Breadcrumb">
+<li><a href="" aria-current="page">CameraProblem</a></li></ul>
+<h1>Type Alias CameraProblem</h1></div>
+<div class="tsd-signature"><span class="tsd-kind-type-alias">CameraProblem</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">{</span><br/>    <span class="tsd-kind-property">accessoryUUID</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">level</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;error&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;warning&quot;</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">sentence</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span> <span class="tsd-signature-symbol">&amp;</span> (<br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-symbol">{</span><br/>        <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;buffer-trimmed&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;segment-over-cap&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;stream-fault&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;tier-failed&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;tier-resumed&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;tier-stalled&quot;</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">tierId</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-signature-symbol">}</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-symbol">{</span><br/>        <span class="tsd-kind-property">cause</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;plugin&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;refused&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;silent-gap&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;silent-reconnect&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;silent-start&quot;</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;stream-failed&quot;</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">tierId</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-signature-symbol">}</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-symbol">{</span><br/>        <span class="tsd-kind-property">cause</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;buffer-filling&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;undecodable-keyframe&quot;</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;recording-declined&quot;</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">tierId</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-signature-symbol">}</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-symbol">{</span><br/>        <span class="tsd-kind-property">cause</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">&quot;no-keyframe&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;no-picture&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;no-segment&quot;</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;recording-timed-out&quot;</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">tierId</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-signature-symbol">}</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;store-full&quot;</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">}</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-symbol">{</span><br/>        <span class="tsd-kind-property">error</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;library-failure&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;plugin-failure&quot;</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">sessionIdentifier</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">tierId</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">tierIds</span><span class="tsd-signature-symbol">?:</span> <a href="CameraRecordingTierIds.html" class="tsd-signature-type tsd-kind-type-alias">CameraRecordingTierIds</a><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-signature-symbol">}</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;view-failed&quot;</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">sessionIdentifier</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">}</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">error</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;storage-failed&quot;</span> <span class="tsd-signature-symbol">}</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;upload-failed&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;upload-refused&quot;</span> <span class="tsd-signature-symbol">}</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;value-refused&quot;</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">}</span><br/>)</div>
+<div class="tsd-comment tsd-typography"><p>A problem of a camera with the camera capabilities block: something a user would want to know about without turning on a debug name, published on its
+camera's channel, frozen, and handed to every subscriber as one object. Where that channel has no subscriber, the library prints the problem's sentence at
+its level, opened by the camera's name in brackets.</p>
+<p>The channel's name, <code>kind</code>, <code>accessoryUUID</code>, <code>level</code>, <code>sentence</code> and each kind's own fields are stable, and kinds are only ever added. A plugin may act
+on a kind and its fields. A sentence's wording is never a promise and may change in any release. A plugin narrows a problem to its kind's fields by
+<code>kind</code>.</p>
+</div>
+<div class="tsd-type-declaration">
+<h4>Type Declaration</h4>
+<ul class="tsd-parameters">
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">accessoryUUID</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">string</span></h5>
+<div class="tsd-comment tsd-typography"><p>The UUID of the camera's accessory, as the accessory holds it.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">level</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">&quot;error&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;warning&quot;</span></h5>
+<div class="tsd-comment tsd-typography"><p>The console level the library prints the problem at where its channel has no subscriber.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">sentence</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">string</span></h5>
+<div class="tsd-comment tsd-typography"><p>What happened, as a whole sentence for a person to read.</p>
+</div></li></ul>
+<ul>
+<li><span class="tsd-signature-symbol">{</span><br/>    <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;buffer-trimmed&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;segment-over-cap&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;stream-fault&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;tier-failed&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;tier-resumed&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;tier-stalled&quot;</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">tierId</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span>
+<ul class="tsd-parameters">
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">: </span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;buffer-trimmed&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;segment-over-cap&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;stream-fault&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;tier-failed&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;tier-resumed&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;tier-stalled&quot;</span></h5>
+<div class="tsd-comment tsd-typography"><p>A problem of one video tier of a video sensor.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">string</span></h5>
+<div class="tsd-comment tsd-typography"><p>The video sensor the problem concerns, in lowercase.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">tierId</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">number</span></h5>
+<div class="tsd-comment tsd-typography"><p>The video tier the problem concerns: for <code>segment-over-cap</code>, the tier whose segment reached the cap.</p>
+</div></li></ul></li>
+<li><span class="tsd-signature-symbol">{</span><br/>    <span class="tsd-kind-property">cause</span><span class="tsd-signature-symbol">:</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;plugin&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;refused&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;silent-gap&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;silent-reconnect&quot;</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;silent-start&quot;</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;stream-failed&quot;</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">tierId</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span>
+<ul class="tsd-parameters">
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">cause</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">&quot;plugin&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;refused&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;silent-gap&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;silent-reconnect&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;silent-start&quot;</span></h5>
+<div class="tsd-comment tsd-typography"><p>Why the stream failed:</p>
+<ul>
+<li><code>plugin</code>: the plugin called the stream's <code>fail</code>.</li>
+<li><code>refused</code>: the library refused the stream's bytes.</li>
+<li><code>silent-start</code>: the stream handed over no first picture within 30 seconds of its start's settling.</li>
+<li><code>silent-gap</code>: the stream handed over no picture for 10 seconds.</li>
+<li><code>silent-reconnect</code>: the stream handed over no picture within 30 seconds of its source being stated reconnecting.</li>
+</ul>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">&quot;stream-failed&quot;</span></h5>
+<div class="tsd-comment tsd-typography"><p>A video tier's stream failed, and each view and each tier the library holds on it asks for the tier again.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">string</span></h5>
+<div class="tsd-comment tsd-typography"><p>The video sensor the problem concerns, in lowercase.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">tierId</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">number</span></h5>
+<div class="tsd-comment tsd-typography"><p>The video tier the problem concerns.</p>
+</div></li></ul></li>
+<li><span class="tsd-signature-symbol">{</span><br/>    <span class="tsd-kind-property">cause</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;buffer-filling&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;undecodable-keyframe&quot;</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;recording-declined&quot;</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">tierId</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span>
+<ul class="tsd-parameters">
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">cause</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">&quot;buffer-filling&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;undecodable-keyframe&quot;</span></h5>
+<div class="tsd-comment tsd-typography"><p>Why the camera buffer was not ready:</p>
+<ul>
+<li><code>buffer-filling</code>: the camera buffer does not yet hold the prebuffer.</li>
+<li><code>undecodable-keyframe</code>: the stream carries a keyframe without its parameter sets.</li>
+</ul>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">&quot;recording-declined&quot;</span></h5>
+<div class="tsd-comment tsd-typography"><p>A hub's recording declined by a camera whose served tier is buffered, its camera buffer not being ready to serve it.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">string</span></h5>
+<div class="tsd-comment tsd-typography"><p>The video sensor the problem concerns, in lowercase.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">tierId</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">number</span></h5>
+<div class="tsd-comment tsd-typography"><p>The served tier, the best buffered recorded tier, whose buffer alone decides a recording.</p>
+</div></li></ul></li>
+<li><span class="tsd-signature-symbol">{</span><br/>    <span class="tsd-kind-property">cause</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">&quot;no-keyframe&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;no-picture&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;no-segment&quot;</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;recording-timed-out&quot;</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">tierId</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span>
+<ul class="tsd-parameters">
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Optional</code> <code class="tsd-tag">Readonly</code><span class="tsd-kind-property">cause</span><span class="tsd-signature-symbol">?: </span><span class="tsd-signature-type">&quot;no-keyframe&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;no-picture&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;no-segment&quot;</span></h5>
+<div class="tsd-comment tsd-typography"><p>What the recording had not sent as the hub gave up, absent where a media segment had left, the library then not knowing why the hub gave up:</p>
+<ul>
+<li><code>no-picture</code>: the recording still waited, its stream having handed over no picture since the hub's open.</li>
+<li><code>no-keyframe</code>: the recording still waited, its stream having handed over pictures and no keyframe a decoder can read.</li>
+<li><code>no-segment</code>: the recording opened at a keyframe and had sent no media segment.</li>
+</ul>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">&quot;recording-timed-out&quot;</span></h5>
+<div class="tsd-comment tsd-typography"><p>A hub's close with the reason TIMEOUT of a recording still open.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">string</span></h5>
+<div class="tsd-comment tsd-typography"><p>The video sensor the problem concerns, in lowercase.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">tierId</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">number</span></h5>
+<div class="tsd-comment tsd-typography"><p>The served tier, the best buffered recorded tier, or the best recorded tier where none is buffered, whose stream the hub pulls.</p>
+</div></li></ul></li>
+<li><span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;store-full&quot;</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">}</span>
+<ul class="tsd-parameters">
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">&quot;store-full&quot;</span></h5>
+<div class="tsd-comment tsd-typography"><p>A problem of the recordings the camera serves.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">string</span></h5>
+<div class="tsd-comment tsd-typography"><p>The video sensor of the recording that gave up its bytes first, in lowercase.</p>
+</div></li></ul></li>
+<li><span class="tsd-signature-symbol">{</span><br/>    <span class="tsd-kind-property">error</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;library-failure&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;plugin-failure&quot;</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">sessionIdentifier</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">tierId</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">tierIds</span><span class="tsd-signature-symbol">?:</span> <a href="CameraRecordingTierIds.html" class="tsd-signature-type tsd-kind-type-alias">CameraRecordingTierIds</a><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span>
+<ul class="tsd-parameters">
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Optional</code> <code class="tsd-tag">Readonly</code><span class="tsd-kind-property">error</span><span class="tsd-signature-symbol">?: </span><span class="tsd-signature-type">unknown</span></h5>
+<div class="tsd-comment tsd-typography"><p>The value the failing call threw or rejected with, as thrown, for a failure that has one.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">&quot;library-failure&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;plugin-failure&quot;</span></h5>
+<div class="tsd-comment tsd-typography"><p>A failure of the plugin's code or of the library's own.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Optional</code> <code class="tsd-tag">Readonly</code><span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">?: </span><span class="tsd-signature-type">string</span></h5>
+<div class="tsd-comment tsd-typography"><p>The video sensor the failure concerns, in lowercase, where it concerns one.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Optional</code> <code class="tsd-tag">Readonly</code><span class="tsd-kind-property">sessionIdentifier</span><span class="tsd-signature-symbol">?: </span><span class="tsd-signature-type">string</span></h5>
+<div class="tsd-comment tsd-typography"><p>The session the failure concerns, where it concerns one.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Optional</code> <code class="tsd-tag">Readonly</code><span class="tsd-kind-property">tierId</span><span class="tsd-signature-symbol">?: </span><span class="tsd-signature-type">number</span></h5>
+<div class="tsd-comment tsd-typography"><p>The video tier the failure concerns, where it concerns one: for a segment's close that failed, the tier whose segment it is.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Optional</code> <code class="tsd-tag">Readonly</code><span class="tsd-kind-property">tierIds</span><span class="tsd-signature-symbol">?: </span><a href="CameraRecordingTierIds.html" class="tsd-signature-type tsd-kind-type-alias">CameraRecordingTierIds</a></h5>
+<div class="tsd-comment tsd-typography"><p>The video tiers a recording records, for a failure of the plugin's shouldRecord, which is asked of the recording as a whole and names no one tier.</p>
+</div></li></ul></li>
+<li><span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;view-failed&quot;</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">sessionIdentifier</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">}</span>
+<ul class="tsd-parameters">
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">&quot;view-failed&quot;</span></h5>
+<div class="tsd-comment tsd-typography"><p>A view that ended on a failure or never started.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">string</span></h5>
+<div class="tsd-comment tsd-typography"><p>The video sensor viewed, in lowercase.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">sessionIdentifier</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">string</span></h5>
+<div class="tsd-comment tsd-typography"><p>The identifier of the view's session.</p>
+</div></li></ul></li>
+<li><span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">error</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;storage-failed&quot;</span> <span class="tsd-signature-symbol">}</span>
+<ul class="tsd-parameters">
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">error</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">unknown</span></h5>
+<div class="tsd-comment tsd-typography"><p>The value the store threw, as thrown.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">&quot;storage-failed&quot;</span></h5>
+<div class="tsd-comment tsd-typography"><p>A record the camera keeps that could not be written.</p>
+</div></li></ul></li>
+<li><span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;upload-failed&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;upload-refused&quot;</span> <span class="tsd-signature-symbol">}</span>
+<ul class="tsd-parameters">
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">&quot;upload-failed&quot;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;upload-refused&quot;</span></h5>
+<div class="tsd-comment tsd-typography"><p>A problem of a clip's upload.</p>
+</div></li></ul></li>
+<li><span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">&quot;value-refused&quot;</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">}</span>
+<ul class="tsd-parameters">
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Readonly</code><span class="tsd-kind-property">kind</span><span class="tsd-signature-symbol">: </span><span class="tsd-signature-type">&quot;value-refused&quot;</span></h5>
+<div class="tsd-comment tsd-typography"><p>A value handed to the library that it refused or corrected.</p>
+</div></li>
+<li class="tsd-parameter">
+<h5><code class="tsd-tag">Optional</code> <code class="tsd-tag">Readonly</code><span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">?: </span><span class="tsd-signature-type">string</span></h5>
+<div class="tsd-comment tsd-typography"><p>The video sensor the value concerns, in lowercase, where it concerns one.</p>
+</div></li></ul></li></ul></div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/diagnostics/problems.ts#L21">lib/camera/diagnostics/problems.ts:21</a></li></ul></aside></div>
+<div class="col-sidebar">
+<div class="page-menu">
+<div class="tsd-navigation settings">
+<details class="tsd-accordion"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>Settings</h3></summary>
+<div class="tsd-accordion-details">
+<div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span>
+<ul id="tsd-filter-options">
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li></ul></div>
+<div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div></div>
+<div class="site-menu">
+<nav class="tsd-navigation"><a href="../modules.html">@homebridge/hap-nodejs</a>
+<ul class="tsd-small-nested-navigation" id="tsd-nav-container">
+<li>Loading...</li></ul></nav></div></div></div><footer></footer>
+<div class="overlay"></div></body></html>

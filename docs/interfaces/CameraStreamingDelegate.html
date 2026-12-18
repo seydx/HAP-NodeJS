@@ -12,7 +12,7 @@
 <h1>Interface CameraStreamingDelegate</h1></div>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">CameraStreamingDelegate</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-call-signature" href="#handlesnapshotrequest-1">handleSnapshotRequest</a><span class="tsd-signature-symbol">(</span><br/>        <span class="tsd-kind-parameter">request</span><span class="tsd-signature-symbol">:</span> <a href="SnapshotRequest.html" class="tsd-signature-type tsd-kind-interface">SnapshotRequest</a><span class="tsd-signature-symbol">,</span><br/>        <span class="tsd-kind-parameter">callback</span><span class="tsd-signature-symbol">:</span> <a href="../types/SnapshotRequestCallback.html" class="tsd-signature-type tsd-kind-type-alias">SnapshotRequestCallback</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#handlestreamrequest-1">handleStreamRequest</a><span class="tsd-signature-symbol">(</span><br/>        <span class="tsd-kind-parameter">request</span><span class="tsd-signature-symbol">:</span> <a href="../types/StreamingRequest.html" class="tsd-signature-type tsd-kind-type-alias">StreamingRequest</a><span class="tsd-signature-symbol">,</span><br/>        <span class="tsd-kind-parameter">callback</span><span class="tsd-signature-symbol">:</span> <a href="../types/StreamRequestCallback.html" class="tsd-signature-type tsd-kind-type-alias">StreamRequestCallback</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#preparestream-1">prepareStream</a><span class="tsd-signature-symbol">(</span><br/>        <span class="tsd-kind-parameter">request</span><span class="tsd-signature-symbol">:</span> <a href="PrepareStreamRequest.html" class="tsd-signature-type tsd-kind-interface">PrepareStreamRequest</a><span class="tsd-signature-symbol">,</span><br/>        <span class="tsd-kind-parameter">callback</span><span class="tsd-signature-symbol">:</span> <a href="../types/PrepareStreamCallback.html" class="tsd-signature-type tsd-kind-type-alias">PrepareStreamCallback</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L162">lib/controller/CameraController.ts:162</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L713">lib/controller/CameraController.ts:713</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -36,7 +36,8 @@
 <div class="tsd-comment tsd-typography"><p>This method is called when a HomeKit controller requests a snapshot image for the given camera.
 The handler must respect the desired image height and width given in the <a href="SnapshotRequest.html" class="tsd-kind-interface">SnapshotRequest</a>.
 The returned Buffer (via the callback) must be encoded in jpeg.</p>
-<p>HAP-NodeJS will complain about slow running handlers after 5 seconds and terminate the request after 15 seconds.</p>
+<p>HAP-NodeJS warns of a handler that has not answered after 8 seconds and fails its snapshot after 25 seconds. A handler that throws, or an async
+handler whose returned promise rejects before it calls back, fails its snapshot at once.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -49,35 +50,53 @@ The returned Buffer (via the callback) must be encoded in jpeg.</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L174">lib/controller/CameraController.ts:174</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L726">lib/controller/CameraController.ts:726</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="handlestreamrequest"><span>handle<wbr/>Stream<wbr/>Request</span><a href="#handlestreamrequest" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="handlestreamrequest-1"><span class="tsd-kind-call-signature">handleStreamRequest</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">request</span><span class="tsd-signature-symbol">:</span> <a href="../types/StreamingRequest.html" class="tsd-signature-type tsd-kind-type-alias">StreamingRequest</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">callback</span><span class="tsd-signature-symbol">:</span> <a href="../types/StreamRequestCallback.html" class="tsd-signature-type tsd-kind-type-alias">StreamRequestCallback</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#handlestreamrequest-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>This method is called when a HomeKit controller starts, reconfigures or ends a prepared stream, and with a STOP whenever HAP-NodeJS ends a session.</p>
+<p>A handler that throws, or an async handler whose returned promise rejects before it calls back, fails its request at once. At a start or a
+reconfigure, HAP-NodeJS then ends the session with a STOP.</p>
+</div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
 <ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">request</span>: <a href="../types/StreamingRequest.html" class="tsd-signature-type tsd-kind-type-alias">StreamingRequest</a></span></li>
-<li><span><span class="tsd-kind-parameter">callback</span>: <a href="../types/StreamRequestCallback.html" class="tsd-signature-type tsd-kind-type-alias">StreamRequestCallback</a></span></li></ul></div>
+<li><span><span class="tsd-kind-parameter">request</span>: <a href="../types/StreamingRequest.html" class="tsd-signature-type tsd-kind-type-alias">StreamingRequest</a></span>
+<div class="tsd-comment tsd-typography"><p>The start, reconfigure or stop request.</p>
+</div></li>
+<li><span><span class="tsd-kind-parameter">callback</span>: <a href="../types/StreamRequestCallback.html" class="tsd-signature-type tsd-kind-type-alias">StreamRequestCallback</a></span>
+<div class="tsd-comment tsd-typography"><p>Callback answering the request, with an error where it failed.</p>
+</div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L177">lib/controller/CameraController.ts:177</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L749">lib/controller/CameraController.ts:749</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="preparestream"><span>prepare<wbr/>Stream</span><a href="#preparestream" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="preparestream-1"><span class="tsd-kind-call-signature">prepareStream</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">request</span><span class="tsd-signature-symbol">:</span> <a href="PrepareStreamRequest.html" class="tsd-signature-type tsd-kind-interface">PrepareStreamRequest</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">callback</span><span class="tsd-signature-symbol">:</span> <a href="../types/PrepareStreamCallback.html" class="tsd-signature-type tsd-kind-type-alias">PrepareStreamCallback</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#preparestream-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>This method is called when a HomeKit controller asks the camera to prepare a stream. The handler answers through the callback with its stream's
+ports, SSRCs and keys, or with an error.</p>
+<p>HAP-NodeJS waits for the callback until the controller's write has timed out, 9 seconds after the write, and then ends the session and calls
+<a href="#handlestreamrequest" class="tsd-kind-method">handleStreamRequest</a> with a STOP for it. A callback after that is still accepted, and a success is followed by a STOP for its session. A
+handler that throws, or an async handler whose returned promise rejects before it calls back, fails its prepare at once.</p>
+</div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
 <ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">request</span>: <a href="PrepareStreamRequest.html" class="tsd-signature-type tsd-kind-interface">PrepareStreamRequest</a></span></li>
-<li><span><span class="tsd-kind-parameter">callback</span>: <a href="../types/PrepareStreamCallback.html" class="tsd-signature-type tsd-kind-type-alias">PrepareStreamCallback</a></span></li></ul></div>
+<li><span><span class="tsd-kind-parameter">request</span>: <a href="PrepareStreamRequest.html" class="tsd-signature-type tsd-kind-interface">PrepareStreamRequest</a></span>
+<div class="tsd-comment tsd-typography"><p>Request containing the controller's addresses, ports and keys.</p>
+</div></li>
+<li><span><span class="tsd-kind-parameter">callback</span>: <a href="../types/PrepareStreamCallback.html" class="tsd-signature-type tsd-kind-type-alias">PrepareStreamCallback</a></span>
+<div class="tsd-comment tsd-typography"><p>Callback supplied with the prepared stream, or with an error.</p>
+</div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L176">lib/controller/CameraController.ts:176</a></li></ul></aside></div></li></ul></section></section></details></div>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L739">lib/controller/CameraController.ts:739</a></li></ul></aside></div></li></ul></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

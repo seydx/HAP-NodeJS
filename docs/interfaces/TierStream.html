@@ -1,0 +1,286 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>TierStream | @homebridge/hap-nodejs</title><meta name="description" content="Documentation for @homebridge/hap-nodejs"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="../index.html" class="title">@homebridge/hap-nodejs</a>
+<div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog><a href="#" class="tsd-widget menu" id="tsd-toolbar-menu-trigger" data-toggle="menu" aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-menu"></use></svg></a></div></header>
+<div class="container container-main">
+<div class="col-content">
+<div class="tsd-page-title">
+<ul class="tsd-breadcrumb" aria-label="Breadcrumb">
+<li><a href="" aria-current="page">TierStream</a></li></ul>
+<h1>Interface TierStream</h1></div>
+<section class="tsd-panel tsd-comment">
+<div class="tsd-comment tsd-typography"><p>The handle a plugin writes one video tier's stream through, valid from the tier's <code>tierDemandStarted</code> to the demand's end, where the library releases
+what was registered on it, as <a href="ResourceScope.html" class="tsd-kind-interface">ResourceScope</a> sets out, after which a write is ignored. The stream carries its tier, the video tier its encoding is
+for, as the camera settled it. The stream is fragmented MP4, fMP4, the form an encoder or a camera's controller delivers: the initialization segment
+first, then fragments in the <code>default_base_moof</code> layout, whose runs place their data from their own <code>moof</code>. Its picture is the stream's first video track, HEVC
+under an <code>hvc1</code> or <code>hev1</code> sample entry whose samples write each NAL unit's length in four octets, and its sound is the stream's first Opus track. A
+stream without an Opus track is a tier without sound. Where the tier's sensor states its audio's <a href="CameraAudioTier.html#source" class="tsd-kind-property">CameraAudioTier.source</a> <code>'shared'</code>, the library
+ignores the Opus track of every tier's stream but the sound's tier's, the one tier whose <a href="#tier" class="tsd-kind-property">TierStream.tier</a> reads <code>sound</code> true. A later initialization
+segment replaces everything read from the one before it. From ffmpeg, that is an fMP4 output with <code>-movflags empty_moov+default_base_moof</code>, each fragment
+cut by duration with <code>-frag_duration</code>, at any frame rate, a frame's length in microseconds giving the least delay; fragments written without
+<code>default_base_moof</code> place their data by an absolute file offset, which a stream cannot follow, and fail the tier.</p>
+<p>A stream states when its pictures were taken with a <code>prft</code> box in front of a <code>moof</code>: the box's NTP time stands at its media time, a presentation time
+on the track it names, and states the wall clock of that fragment's pictures and sound, which a recording of the tier is dated from. A box states
+the clock of the fragment it stands in front of and of no other, and a stream that states its times carries one in front of every fragment. The
+library keeps one clock for each run of the stream and dates every picture and sound on it: the first time the stream states sets it and the stream's
+own times carry it on, a later stated time that reads earlier corrects it at once, and one that reads later moves it by no more than 2 milliseconds
+for each second of video. A stream whose stated times agree with its own times is dated exactly as stated, a fragment with no box in a stream that
+has stated a time is dated on that clock, and a stream that carries no box keeps its clock the same way, by when each picture arrives. Keeping the
+stream's stated times true is the plugin's. The library reads a stated time against the computer's clock for one purpose alone, to tell an
+on-demand recording's lead-up from live video: on a stream whose <a href="#reason" class="tsd-kind-property">TierStream.reason</a> reads <code>'recording'</code>, video and
+sound stated before the start and handed over within 10 seconds of the stream's first sample are lead-up, and so is every sound in a fragment that
+states no time handed over within those 10 seconds, until the stream's first video that is no lead-up, which means a stream's sound that states no
+time, written ahead of its first picture, is kept from the viewers of an on-demand recording's start. A stream stated behind the computer's clock
+therefore holds its live video back from those viewers for up to the same 10 seconds, and then until the stream's next keyframe, and a plugin hands its
+whole lead-up over within 10 seconds of its stream's first bytes. A box the library cannot read states nothing and fails nothing. From ffmpeg,
+<code>-write_prft wallclock</code> writes the box in front of every fragment from the computer's clock, and <code>-write_prft pts</code> states the stream's own times as a
+date in 1970, which dates every recording there.</p>
+<p>The library reads the stream as it arrives, with nothing decoded, and makes every RTP packet an RTP session is sent: it times the picture and the sound
+on one run of times, every tier of a video sensor on the sensor's one clock, puts the initialization segment's parameter sets in each picture keyframe
+it sends that holds fewer than each of HEVC's video, sequence and picture parameter sets, after its access unit delimiter or at its front, sends one
+that holds each of them as its sample's octets, and cuts each sample into the tier's packets and numbers them. A run opens at the first sample the pacer
+sends, picture or sound, which a recording's lead-up never is, from that sample's decode time, and places each sample at its presentation time's
+distance from that decode time, picture and sound each at its own rate, and the distance between them is the stream's own; a sound timed before that
+decode time is dropped and counted. A run ends at a discontinuity, at an initialization segment and at a sample timed more than a second ahead of where
+the one before it of its track and the time since that one arrived put it, with no discontinuity marked, and the next sample opens a later run for
+picture and sound alike. A viewer at home takes its sound from the tier it started where that tier's <code>sound</code> reads true, and otherwise from the
+sensor's sound tier, which it joins for its sound alone, and a viewer from away takes its sound from the sensor's sound tier, as
+<a href="CameraAudioTier.html#source" class="tsd-kind-property">CameraAudioTier.source</a> sets out.</p>
+<p>The tier has one pacer for every viewer, at home and from away. The library keeps each sample in the tier's camera buffer as it arrives, a recording's
+lead-up among them, which it keeps for the recording and sends to no viewer, and the pacer releases every other sample at the moment it falls due on one
+schedule, read from the stream's own times and the moments its fragments arrived, as <code>write</code> sets out: to every viewer joined then, or to none, a
+picture to no viewer of the live pictures still waiting for a keyframe, as the paragraph below sets out. A fragment is paced from its last byte: the
+stream's fragment length sets the delay a viewer sees and how many frames the library holds while it paces them alike, and a plugin that wants a short
+delay writes short fragments, a frame's length the shortest.</p>
+<p>A view opens from the camera buffer. A viewer that joins a tier whose buffer keeps a picture keyframe the pacer has released is handed the pictures
+from the latest such keyframe on, on timestamps that begin past every timestamp the tier has sent and run at many times the stream's speed, lower for a
+stretch heavier than the specification's heaviest maximum so its burst stays that of a stream at the maximum, each as the live releases reach it and at
+home as fast as its session's sender has room, and then each picture the pacer releases, which is why its picture starts at once and is level with the live
+releases within a small fraction of the stretch where its sender has room, while its sound joins the live releases at once. From the pacer's release
+of a run's first keyframe until the run ends, the tier's stream stops or the buffer passes a ceiling, the buffer keeps a keyframe the pacer has
+released, however long the pacer holds a newer keyframe back.
+A viewer that joins a tier whose buffer keeps no keyframe the pacer has released is sent each sound the pacer releases from its join on and no picture
+before the next keyframe the pacer releases, whether the buffer holds it already or the stream has yet to bring it, and its picture starts at that
+keyframe. Each run's opening holds every viewer of the live pictures the same way: after a restart a viewer is sent no picture before the run's first
+keyframe while its sound flows meanwhile, and a view opened from the camera buffer starts at a keyframe already. A viewer still opening when the
+buffer lets its keyframe go, at a restart, a ceiling or once the pacer has released a later keyframe, carries on from the latest keyframe the pacer
+has released that the buffer keeps, its timestamps beginning afresh, and with none waits, sent nothing, and opens from the next keyframe as the pacer
+releases it, which means it is never sent a picture it cannot decode.</p>
+<p>A viewer's keyframe request, a report of a lost picture or an ask for a full intra frame, at home from its session and from away from its stream, opens
+the consumer it came through again from the latest keyframe the pacer has released, as a joining viewer opens, once for each keyframe: a lost
+picture comes back after a replay of a fraction of a second, and no other viewer is touched. A request during the viewer's own opening is passed by,
+since its opening sends it that stretch already. A request the buffer cannot answer, where it keeps no keyframe the pacer has released or its latest
+is the one the viewer was last answered from, since a replay that did not take is never sent again, opens nothing, and the viewer's picture comes back
+at the stream's next keyframe.</p>
+<p>A tier's stream is expected to stay within its tier's bitrates, those an offered tier advertises and a tier whose use is <code>'record'</code> states as its own,
+its <a href="CameraVideoTierOptions.html#bitrate" class="tsd-kind-property">CameraVideoTierOptions.bitrate</a> on average and its <a href="CameraVideoTierOptions.html#peakbitrate" class="tsd-kind-property">CameraVideoTierOptions.peakBitrate</a> at its peak. A heavier stream is accepted and
+never refused, but a view of it can start rough, its recovery from a lost picture can wait for the stream's next keyframe, and its picture can stand
+behind live. A view's opening and the replay that answers a keyframe request each send the stretch since the latest keyframe the pacer has released,
+and a replay's size is the stream's rate times the time since that keyframe. A stream that runs past twice its tier's peak over that stretch, read over
+a second at least, is told of once for its demand, a <code>stream-fault</code> problem on the camera's channel under the camera capabilities block's <code>strict</code> and
+a debug event under <code>HAP-NodeJS:Camera:Tier</code> otherwise, and a tier whose <a href="CameraVideoTierOptions.html#bitrate" class="tsd-kind-property">CameraVideoTierOptions.bitrate</a> is above the specification's maximum
+for its resolution is refused under <code>strict</code> and accepted with a debug event under <code>HAP-NodeJS:Camera:Controller</code> otherwise.</p>
+</div></section>
+<div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">TierStream</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#reason">reason</a><span class="tsd-signature-symbol">:</span> <a href="../types/TierDemandReason.html" class="tsd-signature-type tsd-kind-type-alias">TierDemandReason</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#tier">tier</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Readonly</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">Required</span><span class="tsd-signature-symbol">&lt;</span><a href="CameraVideoTierOptions.html" class="tsd-signature-type tsd-kind-interface">CameraVideoTierOptions</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">&gt;</span> <span class="tsd-signature-symbol">&amp;</span> <span class="tsd-signature-symbol">{</span><br/>        <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>        <span class="tsd-kind-property">sound</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-signature-symbol">}</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#defer-1">defer</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">release</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">()</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#discontinuity-1">discontinuity</a><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#fail-1">fail</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">reason</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#statistics-1">statistics</a><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <a href="TierStreamStatistics.html" class="tsd-signature-type tsd-kind-interface">TierStreamStatistics</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#use-1">use</a><span class="tsd-signature-symbol">&lt;</span><a class="tsd-signature-type tsd-kind-type-parameter" href="#uset">T</a> <span class="tsd-signature-keyword">extends</span> <span class="tsd-signature-type">Disposable</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">AsyncDisposable</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">value</span><span class="tsd-signature-symbol">:</span> <a class="tsd-signature-type tsd-kind-type-parameter" href="ResourceScope.html#uset">T</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a class="tsd-signature-type tsd-kind-type-parameter" href="ResourceScope.html#uset">T</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#write-1">write</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">chunk</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Buffer</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div>
+<section class="tsd-panel tsd-hierarchy" data-refl="158514">
+<h4>Hierarchy (<a href="../hierarchy.html#TierStream">View Summary</a>)</h4>
+<ul class="tsd-hierarchy">
+<li class="tsd-hierarchy-item"><a href="ResourceScope.html" class="tsd-signature-type tsd-kind-interface">ResourceScope</a>
+<ul class="tsd-hierarchy">
+<li class="tsd-hierarchy-item"><span class="tsd-hierarchy-target">TierStream</span></li></ul></li></ul></section><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/StreamingOptions.ts#L215">lib/camera/StreamingOptions.ts:215</a></li></ul></aside>
+<section class="tsd-panel-group tsd-index-group">
+<section class="tsd-panel tsd-index-panel">
+<details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h5 class="tsd-index-heading uppercase">Index</h5></summary>
+<div class="tsd-accordion-details">
+<section class="tsd-index-section">
+<h3 class="tsd-index-heading tsd-anchor-link" id="properties">Properties<a href="#properties" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-index-list"><a href="#reason" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>reason</span></a>
+<a href="#tier" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>tier</span></a>
+</div></section>
+<section class="tsd-index-section">
+<h3 class="tsd-index-heading tsd-anchor-link" id="methods">Methods<a href="#methods" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-index-list"><a href="#defer" class="tsd-index-link tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>defer</span></a>
+<a href="#discontinuity" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>discontinuity</span></a>
+<a href="#fail" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>fail</span></a>
+<a href="#statistics" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>statistics</span></a>
+<a href="#use" class="tsd-index-link tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>use</span></a>
+<a href="#write" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>write</span></a>
+</div></section></div></details></section></section>
+<details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h2 class="tsd-anchor-link" id="properties-1">Properties<a href="#properties-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
+<section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="reason"><code class="tsd-tag">Readonly</code><span>reason</span><a href="#reason" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">reason</span><span class="tsd-signature-symbol">:</span> <a href="../types/TierDemandReason.html" class="tsd-signature-type tsd-kind-type-alias">TierDemandReason</a></div>
+<div class="tsd-comment tsd-typography"><p>Why the tier's demand was raised, read once as it was raised and left as it is while other joiners come and go: a stream a view raised reads
+<code>'view'</code> whoever joins its tier later. Each buffered tier a camera records has its stream read <code>'keepRunning'</code> at every start, and each tier it
+records on demand has its stream read <code>'recording'</code> at each start the library makes while it holds the tier for recording, whether or not the plugin
+also marked the tier <code>keepRunning</code>. A plugin writes a recording's lead-up, video and sound from before the start that its source kept, only on a stream
+that reads <code>'recording'</code>, as <a href="#" class="tsd-kind-interface">TierStream</a> sets out: lead-up written on any other stream is live video to its viewers.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/StreamingOptions.ts#L232">lib/camera/StreamingOptions.ts:232</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="tier"><code class="tsd-tag">Readonly</code><span>tier</span><a href="#tier" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">tier</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Readonly</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">Required</span><span class="tsd-signature-symbol">&lt;</span><a href="CameraVideoTierOptions.html" class="tsd-signature-type tsd-kind-interface">CameraVideoTierOptions</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">&gt;</span> <span class="tsd-signature-symbol">&amp;</span> <span class="tsd-signature-symbol">{</span><br/>    <span class="tsd-kind-property">sensorUUID</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <span class="tsd-kind-property">sound</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div>
+<div class="tsd-comment tsd-typography"><p>The video tier the stream is for, its sensor's entry as the camera settled it and froze: its peak at its default where the entry gives none, its
+<code>keepRunning</code> mark as a boolean, its <code>use</code> as the camera settled it, <code>'both'</code> on a tier the camera records and offers to viewers, <code>'record'</code> on a
+tier it records alone and <code>'view'</code> on every other, <code>recordOnDemand</code>, true on a tier the camera records on demand and false on every other, its
+sensor's UUID in lowercase, and <code>sound</code>, true on a tier whose stream must carry the sensor's sound: where the sensor's audio states its
+<a href="CameraAudioTier.html#source" class="tsd-kind-property">CameraAudioTier.source</a> <code>'tier'</code> or states none, each tier whose use is not <code>'record'</code> and the served tier, and where it states <code>'shared'</code>
+the sound's tier alone, which is how a plugin reads at a start whether to encode Opus for the stream. Every demand of one tier carries the same object.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/StreamingOptions.ts#L224">lib/camera/StreamingOptions.ts:224</a></li></ul></aside></section></section></details>
+<details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
+<section>
+<section class="tsd-panel tsd-member tsd-is-inherited">
+<h3 class="tsd-anchor-link" id="defer"><span>defer</span><a href="#defer" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures tsd-is-inherited">
+<li class="tsd-is-inherited">
+<div class="tsd-signature tsd-anchor-link" id="defer-1"><span class="tsd-kind-call-signature">defer</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">release</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">()</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#defer-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Registers a function, which the library calls with no argument at the release, for what has a stop of its own and no dispose method. A value that is
+no function throws a <code>TypeError</code> and registers nothing.</p>
+</div>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">release</span>: <span class="tsd-signature-symbol">()</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">unknown</span></span>
+<div class="tsd-comment tsd-typography"><p>The function.</p>
+</div></li></ul></div>
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
+<p>Inherited from <a href="ResourceScope.html">ResourceScope</a>.<a href="ResourceScope.html#defer">defer</a></p>
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/StreamingOptions.ts#L122">lib/camera/StreamingOptions.ts:122</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="discontinuity"><span>discontinuity</span><a href="#discontinuity" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures">
+<li class="">
+<div class="tsd-signature tsd-anchor-link" id="discontinuity-1"><span class="tsd-kind-call-signature">discontinuity</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#discontinuity-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Marks the source's restart, at a reconnect: the octets of a box read so far, a fragment waiting for its media data and a <code>prft</code> box waiting for its
+fragment are dropped, the tracks read stay, and the next sample opens a new run of times for picture and sound alike, a fragment with no decode time
+of its own counting from zero. Inside a fragment's media data, the samples already read are sent in the pacer's next turn, with every sample of the
+run still waiting, and the rest of the box is dropped, and the next chunk is read from a box's first octet.</p>
+</div>
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/StreamingOptions.ts#L258">lib/camera/StreamingOptions.ts:258</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="fail"><span>fail</span><a href="#fail" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures">
+<li class="">
+<div class="tsd-signature tsd-anchor-link" id="fail-1"><span class="tsd-kind-call-signature">fail</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">reason</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#fail-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Fails the tier with one <code>stream-failed</code> problem on the camera's channel: every holder joined to the tier loses its hold, one still waiting on the
+tier's start among them, and each view and each tier the library holds stays and asks for the tier again. No RTP session's Start is answered busy
+for it, a stream failed inside the start among them. From the failure on nothing more of the stream is sent, the samples the pacer had not yet sent
+among them, and every chunk written is ignored. A failure reported once the demand has ended does nothing, which is why a listener on an encoder's
+exit may report it: the exit the library's own kill brings arrives after that end.</p>
+</div>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">reason</span>: <span class="tsd-signature-type">string</span></span>
+<div class="tsd-comment tsd-typography"><p>Why the tier failed, which the problem's sentence names.</p>
+</div></li></ul></div>
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/StreamingOptions.ts#L267">lib/camera/StreamingOptions.ts:267</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="statistics"><span>statistics</span><a href="#statistics" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures">
+<li class="">
+<div class="tsd-signature tsd-anchor-link" id="statistics-1"><span class="tsd-kind-call-signature">statistics</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <a href="TierStreamStatistics.html" class="tsd-signature-type tsd-kind-interface">TierStreamStatistics</a><a href="#statistics-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>What the stream has carried since its tier's demand started.</p>
+</div>
+<h4 class="tsd-returns-title">Returns <a href="TierStreamStatistics.html" class="tsd-signature-type tsd-kind-interface">TierStreamStatistics</a></h4><p>The stream's statistics.</p>
+<aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/StreamingOptions.ts#L272">lib/camera/StreamingOptions.ts:272</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member tsd-is-inherited">
+<h3 class="tsd-anchor-link" id="use"><span>use</span><a href="#use" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures tsd-is-inherited">
+<li class="tsd-is-inherited">
+<div class="tsd-signature tsd-anchor-link" id="use-1"><span class="tsd-kind-call-signature">use</span><span class="tsd-signature-symbol">&lt;</span><a class="tsd-signature-type tsd-kind-type-parameter" href="#uset">T</a> <span class="tsd-signature-keyword">extends</span> <span class="tsd-signature-type">Disposable</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">AsyncDisposable</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">value</span><span class="tsd-signature-symbol">:</span> <a class="tsd-signature-type tsd-kind-type-parameter" href="ResourceScope.html#uset">T</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a class="tsd-signature-type tsd-kind-type-parameter" href="ResourceScope.html#uset">T</a><a href="#use-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Registers a disposable, which the library disposes at the release through its <code>[Symbol.asyncDispose]</code> where it has one and its <code>[Symbol.dispose]</code>
+otherwise, as <code>await using</code> chooses, the method read as the value is registered and called on the value. A resource is made and registered in one
+line. Null and undefined register nothing. A value with neither method throws a <code>TypeError</code> and registers nothing.</p>
+</div>
+<section class="tsd-panel">
+<h4>Type Parameters</h4>
+<ul class="tsd-type-parameter-list">
+<li><span id="uset"><span class="tsd-kind-type-parameter">T</span> <span class="tsd-signature-keyword">extends</span> <span class="tsd-signature-type">Disposable</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">AsyncDisposable</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span></span></li></ul></section>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">value</span>: <a class="tsd-signature-type tsd-kind-type-parameter" href="ResourceScope.html#uset">T</a></span>
+<div class="tsd-comment tsd-typography"><p>The disposable, or null or undefined.</p>
+</div></li></ul></div>
+<h4 class="tsd-returns-title">Returns <a class="tsd-signature-type tsd-kind-type-parameter" href="ResourceScope.html#uset">T</a></h4><p>The value, unchanged.</p>
+<aside class="tsd-sources">
+<p>Inherited from <a href="ResourceScope.html">ResourceScope</a>.<a href="ResourceScope.html#use">use</a></p>
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/StreamingOptions.ts#L116">lib/camera/StreamingOptions.ts:116</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="write"><span>write</span><a href="#write" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures">
+<li class="">
+<div class="tsd-signature tsd-anchor-link" id="write-1"><span class="tsd-kind-call-signature">write</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">chunk</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Buffer</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#write-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Writes the stream's next bytes, which may end anywhere in a box. The library keeps each sample in the tier's camera buffer as the write completes its
+octets and those of every sample the stream places before it, and the tier's one pacer sends it to every consumer of the tier later, a picture to none
+still waiting for a keyframe, in a turn of its own and never inside this call: a fragment once its last byte is written, its first picture held to the
+lateness the stream's recent fragments arrived at, by at most a second, and each later sample at its decode time's distance from that picture.
+A recording's lead-up is kept for the recording and sent to no viewer. A plugin writes each fragment as it has it and the library sends every viewer
+one steady schedule. A chunk belongs to the library once written: the plugin never changes or reuses it, since the library may keep a view of it. A
+sample whose octets the library cannot send, a picture whose lengths do not tile it or a sound of no octets, is dropped and counted and reaches no
+consumer. A sound too long for one packet is dropped and counted as it is cut for the sessions at home alone, and still reaches every other
+consumer. A picture keyframe whose sample and initialization segment lack HEVC's video, sequence or picture parameter set between them is sent as it
+stands, with one <code>stream-fault</code> problem for such a keyframe. Bytes the library cannot read, a sample whose decode time does not rise past the one
+before it in its track since the stream's last initialization segment or discontinuity, a stream whose initialization segment holds no video track,
+and a silence, no picture within the bounds <a href="MultiTierStreamingDelegate.html#tierdemandstarted" class="tsd-kind-method">MultiTierStreamingDelegate.tierDemandStarted</a> sets out whatever sound is written, fail the tier
+with a <code>stream-failed</code> problem saying what was wrong, as <a href="#fail" class="tsd-kind-method">TierStream.fail</a> does, after which nothing more of the stream is sent and every chunk
+is ignored. A version 0 <code>tfdt</code>'s 32-bit decode time that wraps to zero past its last value is no step back: the stream's decode times carry on past
+the wrap.</p>
+</div>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">chunk</span>: <span class="tsd-signature-type">Buffer</span></span>
+<div class="tsd-comment tsd-typography"><p>The bytes.</p>
+</div></li></ul></div>
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/camera/StreamingOptions.ts#L251">lib/camera/StreamingOptions.ts:251</a></li></ul></aside></div></li></ul></section></section></details></div>
+<div class="col-sidebar">
+<div class="page-menu">
+<div class="tsd-navigation settings">
+<details class="tsd-accordion"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>Settings</h3></summary>
+<div class="tsd-accordion-details">
+<div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span>
+<ul id="tsd-filter-options">
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li></ul></div>
+<div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
+<details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>On This Page</h3></summary>
+<div class="tsd-accordion-details">
+<details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Properties</summary>
+<div><a href="#reason"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>reason</span></a><a href="#tier"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>tier</span></a></div></details>
+<details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Methods</summary>
+<div><a href="#defer" class="tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>defer</span></a><a href="#discontinuity"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>discontinuity</span></a><a href="#fail"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>fail</span></a><a href="#statistics"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>statistics</span></a><a href="#use" class="tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>use</span></a><a href="#write"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>write</span></a></div></details></div></details></div>
+<div class="site-menu">
+<nav class="tsd-navigation"><a href="../modules.html">@homebridge/hap-nodejs</a>
+<ul class="tsd-small-nested-navigation" id="tsd-nav-container">
+<li>Loading...</li></ul></nav></div></div></div><footer></footer>
+<div class="overlay"></div></body></html>

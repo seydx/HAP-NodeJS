@@ -15,6 +15,9 @@
 people type on the keypad.</p>
 <p>The codes are kept in memory. Listen for <a href="../enums/AccessCodeManagementEvent.html#access_codes_updated" class="tsd-kind-enum-member">AccessCodeManagementEvent.ACCESS_CODES_UPDATED</a> to save them and to
 send them to the lock, and pass the saved ones back as <a href="../interfaces/AccessCodeManagementOptions.html#accesscodes" class="tsd-kind-property">AccessCodeManagementOptions.accessCodes</a> on the next start.</p>
+<p>A lock which holds its codes itself, for example one reached through its maker's cloud, gives an <a href="../interfaces/AccessCodeManagementDelegate.html" class="tsd-kind-interface">AccessCodeManagementDelegate</a>, which
+changes the codes on the lock before the Home app is answered, and hands over the codes the lock holds with <a href="#setaccesscodes" class="tsd-kind-method">setAccessCodes</a> whenever they
+change outside the Home app.</p>
 <p>HomeKit does not document this service. The layout comes from Apple's own HomeKit code, and matches the public
 reverse engineering in <a href="https://github.com/rednblkx/homekit-lock-access-code">https://github.com/rednblkx/homekit-lock-access-code</a>.</p>
 </div>
@@ -23,16 +26,22 @@ reverse engineering in <a href="https://github.com/rednblkx/homekit-lock-access-
 <h4 class="tsd-anchor-link" id="example">Example<a href="#example" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><pre><code class="ts"><span class="hl-7">// an accessory restored from the cache already has the service: hand it over, so no second one is added</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-8">cachedService</span><span class="hl-1"> = </span><span class="hl-3">accessory</span><span class="hl-1">.</span><span class="hl-0">getService</span><span class="hl-1">(</span><span class="hl-3">Service</span><span class="hl-1">.</span><span class="hl-3">AccessCode</span><span class="hl-1">);</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-8">accessCodes</span><span class="hl-1"> = </span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-0">AccessCodeManagement</span><span class="hl-1">({ </span><span class="hl-3">accessCodes:</span><span class="hl-1"> </span><span class="hl-3">savedCodes</span><span class="hl-1">, </span><span class="hl-3">service:</span><span class="hl-1"> </span><span class="hl-3">cachedService</span><span class="hl-1"> });</span><br/><span class="hl-5">if</span><span class="hl-1"> (!</span><span class="hl-3">cachedService</span><span class="hl-1">) {</span><br/><span class="hl-1">  </span><span class="hl-3">accessory</span><span class="hl-1">.</span><span class="hl-0">addService</span><span class="hl-1">(</span><span class="hl-3">accessCodes</span><span class="hl-1">.</span><span class="hl-0">getService</span><span class="hl-1">());</span><br/><span class="hl-1">}</span><br/><br/><span class="hl-3">accessCodes</span><span class="hl-1">.</span><span class="hl-0">on</span><span class="hl-1">(</span><span class="hl-3">AccessCodeManagementEvent</span><span class="hl-1">.</span><span class="hl-8">ACCESS_CODES_UPDATED</span><span class="hl-1">, (</span><span class="hl-3">codes</span><span class="hl-1">) </span><span class="hl-4">=&gt;</span><span class="hl-1"> {</span><br/><span class="hl-1">  </span><span class="hl-7">// save the codes, and send them to the lock</span><br/><span class="hl-1">});</span><br/><br/><span class="hl-7">// when someone types a code on the keypad</span><br/><span class="hl-5">if</span><span class="hl-1"> (</span><span class="hl-3">accessCodes</span><span class="hl-1">.</span><span class="hl-0">hasAccessCode</span><span class="hl-1">(</span><span class="hl-2">&#39;1234&#39;</span><span class="hl-1">)) {</span><br/><span class="hl-1">  </span><span class="hl-7">// unlock</span><br/><span class="hl-1">}</span>
 </code><button type="button">Copy</button></pre>
 
+</div>
+<div class="tsd-tag-example">
+<h4 class="tsd-anchor-link" id="example-1">Example<a href="#example-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>A lock which holds its codes itself: each change is made on the lock before the Home app is answered.</p>
+<pre><code class="ts"><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-8">cachedService</span><span class="hl-1"> = </span><span class="hl-3">accessory</span><span class="hl-1">.</span><span class="hl-0">getService</span><span class="hl-1">(</span><span class="hl-3">Service</span><span class="hl-1">.</span><span class="hl-3">AccessCode</span><span class="hl-1">);</span><br/><span class="hl-4">const</span><span class="hl-1"> </span><span class="hl-8">accessCodes</span><span class="hl-1"> = </span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-0">AccessCodeManagement</span><span class="hl-1">({</span><br/><span class="hl-1">  </span><span class="hl-3">accessCodes:</span><span class="hl-1"> </span><span class="hl-5">await</span><span class="hl-1"> </span><span class="hl-3">lock</span><span class="hl-1">.</span><span class="hl-0">listCodes</span><span class="hl-1">(),</span><br/><span class="hl-1">  </span><span class="hl-3">service:</span><span class="hl-1"> </span><span class="hl-3">cachedService</span><span class="hl-1">,</span><br/><span class="hl-1">  </span><span class="hl-3">delegate:</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-0">prepareRequest</span><span class="hl-3">:</span><span class="hl-1"> () </span><span class="hl-4">=&gt;</span><span class="hl-1"> {</span><br/><span class="hl-1">      </span><span class="hl-5">if</span><span class="hl-1"> (!</span><span class="hl-3">lock</span><span class="hl-1">.</span><span class="hl-3">reachable</span><span class="hl-1">) {</span><br/><span class="hl-1">        </span><span class="hl-5">throw</span><span class="hl-1"> </span><span class="hl-4">new</span><span class="hl-1"> </span><span class="hl-0">HapStatusError</span><span class="hl-1">(</span><span class="hl-3">HAPStatus</span><span class="hl-1">.</span><span class="hl-8">SERVICE_COMMUNICATION_FAILURE</span><span class="hl-1">);</span><br/><span class="hl-1">      }</span><br/><span class="hl-1">    },</span><br/><span class="hl-1">    </span><span class="hl-0">handleAddRequest</span><span class="hl-3">:</span><span class="hl-1"> </span><span class="hl-4">async</span><span class="hl-1"> (</span><span class="hl-3">accessCode</span><span class="hl-1">, </span><span class="hl-3">signal</span><span class="hl-1">) </span><span class="hl-4">=&gt;</span><span class="hl-1"> ({ </span><span class="hl-3">identifier:</span><span class="hl-1"> </span><span class="hl-5">await</span><span class="hl-1"> </span><span class="hl-3">lock</span><span class="hl-1">.</span><span class="hl-0">addCode</span><span class="hl-1">(</span><span class="hl-3">accessCode</span><span class="hl-1">, { </span><span class="hl-3">signal</span><span class="hl-1"> }) }),</span><br/><span class="hl-1">    </span><span class="hl-0">handleUpdateRequest</span><span class="hl-3">:</span><span class="hl-1"> (</span><span class="hl-3">identifier</span><span class="hl-1">, </span><span class="hl-3">accessCode</span><span class="hl-1">, </span><span class="hl-3">signal</span><span class="hl-1">) </span><span class="hl-4">=&gt;</span><span class="hl-1"> </span><span class="hl-3">lock</span><span class="hl-1">.</span><span class="hl-0">changeCode</span><span class="hl-1">(</span><span class="hl-3">identifier</span><span class="hl-1">, </span><span class="hl-3">accessCode</span><span class="hl-1">, { </span><span class="hl-3">signal</span><span class="hl-1"> }),</span><br/><span class="hl-1">    </span><span class="hl-0">handleRemoveRequest</span><span class="hl-3">:</span><span class="hl-1"> (</span><span class="hl-3">identifier</span><span class="hl-1">, </span><span class="hl-3">signal</span><span class="hl-1">) </span><span class="hl-4">=&gt;</span><span class="hl-1"> </span><span class="hl-3">lock</span><span class="hl-1">.</span><span class="hl-0">removeCode</span><span class="hl-1">(</span><span class="hl-3">identifier</span><span class="hl-1">, { </span><span class="hl-3">signal</span><span class="hl-1"> }),</span><br/><span class="hl-1">  },</span><br/><span class="hl-1">});</span><br/><span class="hl-5">if</span><span class="hl-1"> (!</span><span class="hl-3">cachedService</span><span class="hl-1">) {</span><br/><span class="hl-1">  </span><span class="hl-3">accessory</span><span class="hl-1">.</span><span class="hl-0">addService</span><span class="hl-1">(</span><span class="hl-3">accessCodes</span><span class="hl-1">.</span><span class="hl-0">getService</span><span class="hl-1">());</span><br/><span class="hl-1">}</span><br/><br/><span class="hl-7">// codes changed outside the Home app</span><br/><span class="hl-3">lock</span><span class="hl-1">.</span><span class="hl-0">on</span><span class="hl-1">(</span><span class="hl-2">&#39;codes&#39;</span><span class="hl-1">, (</span><span class="hl-3">codes</span><span class="hl-1">) </span><span class="hl-4">=&gt;</span><span class="hl-1"> </span><span class="hl-3">accessCodes</span><span class="hl-1">.</span><span class="hl-0">setAccessCodes</span><span class="hl-1">(</span><span class="hl-3">codes</span><span class="hl-1">));</span>
+</code><button type="button">Copy</button></pre>
+
 </div></div></section>
-<section class="tsd-panel tsd-hierarchy" data-refl="3602">
+<section class="tsd-panel tsd-hierarchy" data-refl="4388">
 <h4>Hierarchy</h4>
 <ul class="tsd-hierarchy">
 <li class="tsd-hierarchy-item"><span class="tsd-signature-type">EventEmitter</span>
 <ul class="tsd-hierarchy">
 <li class="tsd-hierarchy-item"><span class="tsd-hierarchy-target">AccessCodeManagement</span></li></ul></li></ul></section><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L105">lib/lock/AccessCodeManagement.ts:105</a></li>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L142">lib/lock/AccessCodeManagement.ts:142</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L308">lib/lock/AccessCodeManagement.ts:308</a></li>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L376">lib/lock/AccessCodeManagement.ts:376</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -50,6 +59,7 @@ reverse engineering in <a href="https://github.com/rednblkx/homekit-lock-access-
 <a href="#getservice" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>get<wbr/>Service</span></a>
 <a href="#hasaccesscode" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>has<wbr/>Access<wbr/>Code</span></a>
 <a href="#on" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>on</span></a>
+<a href="#setaccesscodes" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>set<wbr/>Access<wbr/>Codes</span></a>
 </div></section></div></details></section></section>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Constructors"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="constructors-1">Constructors<a href="#constructors-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
@@ -70,7 +80,7 @@ reverse engineering in <a href="https://github.com/rednblkx/homekit-lock-access-
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <a href="" class="tsd-signature-type tsd-kind-class">AccessCodeManagement</a></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L162">lib/lock/AccessCodeManagement.ts:162</a></li></ul></aside></div></li></ul></section></section></details>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L417">lib/lock/AccessCodeManagement.ts:417</a></li></ul></aside></div></li></ul></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
@@ -82,11 +92,13 @@ reverse engineering in <a href="https://github.com/rednblkx/homekit-lock-access-
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>This destroys the AccessCodeManagement.
 It unregisters the SET handler it has associated with the given AccessCode service.
-It removes all event handlers which were registered to this object.</p>
+It removes all event handlers which were registered to this object.
+It aborts the signal of every write the delegate has not answered.
+It releases the answers the control point holds for its writers.</p>
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L208">lib/lock/AccessCodeManagement.ts:208</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L491">lib/lock/AccessCodeManagement.ts:491</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="emit"><span>emit</span><a href="#emit" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -100,7 +112,7 @@ It removes all event handlers which were registered to this object.</p>
 <li><span><span class="tsd-kind-parameter">accessCodes</span>: <a href="../interfaces/StoredAccessCode.html" class="tsd-signature-type tsd-kind-interface">StoredAccessCode</a><span class="tsd-signature-symbol">[]</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">boolean</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L108">lib/lock/AccessCodeManagement.ts:108</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L311">lib/lock/AccessCodeManagement.ts:311</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="getaccesscodes"><span>get<wbr/>Access<wbr/>Codes</span><a href="#getaccesscodes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -110,7 +122,7 @@ It removes all event handlers which were registered to this object.</p>
 <h4 class="tsd-returns-title">Returns <a href="../interfaces/StoredAccessCode.html" class="tsd-signature-type tsd-kind-interface">StoredAccessCode</a><span class="tsd-signature-symbol">[]</span></h4><p>the codes stored on the lock, in the order of their identifiers</p>
 <aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L186">lib/lock/AccessCodeManagement.ts:186</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L441">lib/lock/AccessCodeManagement.ts:441</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="getservice"><span>get<wbr/>Service</span><a href="#getservice" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -120,7 +132,7 @@ It removes all event handlers which were registered to this object.</p>
 <h4 class="tsd-returns-title">Returns <a href="_definitions.Services.AccessCode.html" class="tsd-signature-type tsd-kind-class">AccessCode</a></h4><p>the AccessCode service</p>
 <aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L179">lib/lock/AccessCodeManagement.ts:179</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L434">lib/lock/AccessCodeManagement.ts:434</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="hasaccesscode"><span>has<wbr/>Access<wbr/>Code</span><a href="#hasaccesscode" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -137,7 +149,7 @@ It removes all event handlers which were registered to this object.</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">boolean</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L197">lib/lock/AccessCodeManagement.ts:197</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L452">lib/lock/AccessCodeManagement.ts:452</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="on"><span>on</span><a href="#on" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -151,7 +163,27 @@ It removes all event handlers which were registered to this object.</p>
 <li><span><span class="tsd-kind-parameter">listener</span>: <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">accessCodes</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/StoredAccessCode.html" class="tsd-signature-type tsd-kind-interface">StoredAccessCode</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">this</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L106">lib/lock/AccessCodeManagement.ts:106</a></li></ul></aside></div></li></ul></section></section></details></div>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L309">lib/lock/AccessCodeManagement.ts:309</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="setaccesscodes"><span>set<wbr/>Access<wbr/>Codes</span><a href="#setaccesscodes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures">
+<li class="">
+<div class="tsd-signature tsd-anchor-link" id="setaccesscodes-1"><span class="tsd-kind-call-signature">setAccessCodes</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">accessCodes</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/StoredAccessCode.html" class="tsd-signature-type tsd-kind-interface">StoredAccessCode</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#setaccesscodes-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Replaces the codes held with the codes on the lock, for codes which changed outside the Home app.
+Configuration State goes up when they differ. <a href="../enums/AccessCodeManagementEvent.html#access_codes_updated" class="tsd-kind-enum-member">AccessCodeManagementEvent.ACCESS_CODES_UPDATED</a> is not emitted: it tells of the changes
+the Home app makes. An entry whose identifier is not a whole number of 0 or more is skipped, and of entries that share an identifier the last is
+kept, each with a warning. After <a href="#destroy" class="tsd-kind-method">destroy</a> it does nothing, since the service may belong to another AccessCodeManagement by then.</p>
+</div>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">accessCodes</span>: <a href="../interfaces/StoredAccessCode.html" class="tsd-signature-type tsd-kind-interface">StoredAccessCode</a><span class="tsd-signature-symbol">[]</span></span>
+<div class="tsd-comment tsd-typography"><p>every code on the lock</p>
+</div></li></ul></div>
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/AccessCodeManagement.ts#L466">lib/lock/AccessCodeManagement.ts:466</a></li></ul></aside></div></li></ul></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
@@ -168,7 +200,7 @@ It removes all event handlers which were registered to this object.</p>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Constructors"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Constructors</summary>
 <div><a href="#constructor"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Constructor"><use href="../assets/icons.svg#icon-512"></use></svg><span>constructor</span></a></div></details>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Methods</summary>
-<div><a href="#destroy"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>destroy</span></a><a href="#emit"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>emit</span></a><a href="#getaccesscodes"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>get<wbr/>Access<wbr/>Codes</span></a><a href="#getservice"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>get<wbr/>Service</span></a><a href="#hasaccesscode"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>has<wbr/>Access<wbr/>Code</span></a><a href="#on"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>on</span></a></div></details></div></details></div>
+<div><a href="#destroy"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>destroy</span></a><a href="#emit"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>emit</span></a><a href="#getaccesscodes"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>get<wbr/>Access<wbr/>Codes</span></a><a href="#getservice"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>get<wbr/>Service</span></a><a href="#hasaccesscode"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>has<wbr/>Access<wbr/>Code</span></a><a href="#on"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>on</span></a><a href="#setaccesscodes"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>set<wbr/>Access<wbr/>Codes</span></a></div></details></div></details></div>
 <div class="site-menu">
 <nav class="tsd-navigation"><a href="../modules.html">@homebridge/hap-nodejs</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">

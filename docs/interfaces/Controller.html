@@ -13,7 +13,7 @@
 <section class="tsd-panel tsd-comment">
 <div class="tsd-comment tsd-typography"><p>A Controller represents a somewhat more complex arrangement of multiple services which together form an accessory
 like for example cameras, remotes, tvs or routers.
-Controllers implementing this interface are capable of being serialized and thus stored on and recreated from disk.
+Controllers implementing this interface are capable of being serialized and thus saved and recreated from what was saved.
 Meaning services, characteristic configurations and optionally additional controller states can be persistently saved.
 As a result, implementors of this interface need to follow strict guidelines on how to initialize their
 services and characteristics.</p>
@@ -23,21 +23,21 @@ Such changes can be made using <a href="#initwithservices" class="tsd-kind-metho
 <p>The constructor of a Controller should only initialize controller specific configuration and states
 and MUST NOT create any services or characteristics.
 Additionally, it must implement all necessary methods as noted below. Those methods will get called
-when the controller gets added to an Accessory or an Accessory is restored from disk.</p>
+when the controller gets added to an Accessory or an Accessory is restored from its saved state.</p>
 </div></section>
 <div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">Controller</span><span class="tsd-signature-symbol">&lt;</span><a class="tsd-signature-type tsd-kind-type-parameter" href="#m">M</a> <span class="tsd-signature-keyword">extends</span> <a href="ControllerServiceMap.html" class="tsd-signature-type tsd-kind-interface">ControllerServiceMap</a> <span class="tsd-signature-symbol">=</span> <a href="ControllerServiceMap.html" class="tsd-signature-type tsd-kind-interface">ControllerServiceMap</a><span class="tsd-signature-symbol">&gt;</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-call-signature" href="#configureservices-1">configureServices</a><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#constructservices-1">constructServices</a><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <a class="tsd-signature-type tsd-kind-type-parameter" href="#m">M</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#controllerid-1">controllerId</a><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#handlecontrollerremoved-1">handleControllerRemoved</a><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#handlefactoryreset-1">handleFactoryReset</a><span class="tsd-signature-symbol">?</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-call-signature" href="#initwithservices-1">initWithServices</a><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">serviceMap</span><span class="tsd-signature-symbol">:</span> <a class="tsd-signature-type tsd-kind-type-parameter" href="#m">M</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span> <span class="tsd-signature-symbol">|</span> <a class="tsd-signature-type tsd-kind-type-parameter" href="#m">M</a><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div>
 <section class="tsd-panel">
 <h4>Type Parameters</h4>
 <ul class="tsd-type-parameter-list">
 <li><span id="m"><span class="tsd-kind-type-parameter">M</span> <span class="tsd-signature-keyword">extends</span> <a href="ControllerServiceMap.html" class="tsd-signature-type tsd-kind-interface">ControllerServiceMap</a> = <a href="ControllerServiceMap.html" class="tsd-signature-type tsd-kind-interface">ControllerServiceMap</a></span></li></ul></section>
-<section class="tsd-panel tsd-hierarchy" data-refl="1960">
+<section class="tsd-panel tsd-hierarchy" data-refl="2570">
 <h4>Hierarchy (<a href="../hierarchy.html#Controller">View Summary</a>)</h4>
 <ul class="tsd-hierarchy">
 <li class="tsd-hierarchy-item"><span class="tsd-hierarchy-target">Controller</span>
 <ul class="tsd-hierarchy">
 <li class="tsd-hierarchy-item"><a href="SerializableController.html" class="tsd-signature-type tsd-kind-interface">SerializableController</a></li></ul></li></ul></section><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/Controller.ts#L70">lib/controller/Controller.ts:70</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/Controller.ts#L99">lib/controller/Controller.ts:99</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -68,7 +68,7 @@ were called before and all services are already created.</p>
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/Controller.ts#L123">lib/controller/Controller.ts:123</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/Controller.ts#L152">lib/controller/Controller.ts:152</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="constructservices"><span>construct<wbr/>Services</span><a href="#constructservices" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -76,7 +76,7 @@ were called before and all services are already created.</p>
 <div class="tsd-signature tsd-anchor-link" id="constructservices-1"><span class="tsd-kind-call-signature">constructServices</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <a class="tsd-signature-type tsd-kind-type-parameter" href="#m">M</a><a href="#constructservices-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>This method is called by the accessory the controller is added to. This method is only called if a new controller
-is constructed (aka the controller is not restored from disk <a href="#initwithservices" class="tsd-kind-method">initWithServices</a>).
+is constructed (aka the controller is not restored from its saved state <a href="#initwithservices" class="tsd-kind-method">initWithServices</a>).
 It MUST create all needed services and characteristics.
 It MAY create links between services or mark them as hidden or primary.
 It MUST NOT configure any event handlers.
@@ -90,7 +90,7 @@ the Controller implementation (see <a href="#initwithservices" class="tsd-kind-m
 <h4 class="tsd-returns-title">Returns <a class="tsd-signature-type tsd-kind-type-parameter" href="#m">M</a></h4><p>a <a href="ControllerServiceMap.html" class="tsd-kind-interface">ControllerServiceMap</a> representing all services of a controller indexed by a controller chosen name.</p>
 <aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/Controller.ts#L100">lib/controller/Controller.ts:100</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/Controller.ts#L129">lib/controller/Controller.ts:129</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="controllerid"><span>controller<wbr/>Id</span><a href="#controllerid" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -105,25 +105,27 @@ This will result in the user only being able to add ONE instance of a Controller
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">string</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/Controller.ts#L81">lib/controller/Controller.ts:81</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/Controller.ts#L110">lib/controller/Controller.ts:110</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="handlecontrollerremoved"><span>handle<wbr/>Controller<wbr/>Removed</span><a href="#handlecontrollerremoved" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="handlecontrollerremoved-1"><span class="tsd-kind-call-signature">handleControllerRemoved</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#handlecontrollerremoved-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>This method is called once the Controller is removed from the accessory.
+<div class="tsd-comment tsd-typography"><p>This method is called once the Controller is removed from the accessory, or replaced by another through <a href="../classes/Accessory.html#replacecontroller" class="tsd-kind-method">Accessory.replaceController</a>.
 The controller MUST reset everything to its initial state (just as it would have been constructed freshly)
 from the constructor.
 Adding the Controller back to an accessory after it was removed MUST be supported!
 If the controller is a <a href="SerializableController.html" class="tsd-kind-interface">SerializableController</a> it MUST NOT call the <a href="../types/StateChangeDelegate.html" class="tsd-kind-type-alias">StateChangeDelegate</a>
 as a result of a call to this method.</p>
-<p>All services contained in the <a href="ControllerServiceMap.html" class="tsd-kind-interface">ControllerServiceMap</a> returned by <a href="#constructservices" class="tsd-kind-method">constructServices</a>
-will be automatically removed from the Accessory. The Controller MUST remove any references to those services.</p>
+<p>At a removal, all services contained in the <a href="ControllerServiceMap.html" class="tsd-kind-interface">ControllerServiceMap</a> returned by <a href="#constructservices" class="tsd-kind-method">constructServices</a>
+will be automatically removed from the Accessory. A camera's controller, the only one a replacement reaches, leaves them at a replacement to the
+controller that takes its place, which is why it MUST release every listener it added to them. Either way the Controller MUST remove any references to
+those services.</p>
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/Controller.ts#L136">lib/controller/Controller.ts:136</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/Controller.ts#L167">lib/controller/Controller.ts:167</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="handlefactoryreset"><code class="tsd-tag">Optional</code><span>handle<wbr/>Factory<wbr/>Reset</span><a href="#handlefactoryreset" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -132,11 +134,12 @@ will be automatically removed from the Accessory. The Controller MUST remove any
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>This method is called to signal a factory reset of the controller and its services and characteristics.
 A controller MUST reset any configuration or states to default values.</p>
-<p>This method is called once the accessory gets unpaired or the Controller gets removed from the Accessory.</p>
+<p>This method is called once the accessory gets unpaired or the Controller gets removed from the Accessory. A replacement through
+<a href="../classes/Accessory.html#replacecontroller" class="tsd-kind-method">Accessory.replaceController</a> resets nothing.</p>
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/Controller.ts#L144">lib/controller/Controller.ts:144</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/Controller.ts#L176">lib/controller/Controller.ts:176</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="initwithservices"><span>init<wbr/>With<wbr/>Services</span><a href="#initwithservices" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -159,7 +162,7 @@ It MUST be able to restore services using a ServiceMap from any point in time.</
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span> <span class="tsd-signature-symbol">|</span> <a class="tsd-signature-type tsd-kind-type-parameter" href="#m">M</a></h4><p>optionally a <a href="ControllerServiceMap.html" class="tsd-kind-interface">ControllerServiceMap</a>. This can be used to alter the services configuration of a controller.</p>
 <aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/Controller.ts#L114">lib/controller/Controller.ts:114</a></li></ul></aside></div></li></ul></section></section></details></div>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/Controller.ts#L143">lib/controller/Controller.ts:143</a></li></ul></aside></div></li></ul></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

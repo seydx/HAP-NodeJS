@@ -1,0 +1,122 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>CameraBufferRecordingOptions | @homebridge/hap-nodejs</title><meta name="description" content="Documentation for @homebridge/hap-nodejs"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="../index.html" class="title">@homebridge/hap-nodejs</a>
+<div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog><a href="#" class="tsd-widget menu" id="tsd-toolbar-menu-trigger" data-toggle="menu" aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-menu"></use></svg></a></div></header>
+<div class="container container-main">
+<div class="col-content">
+<div class="tsd-page-title">
+<ul class="tsd-breadcrumb" aria-label="Breadcrumb">
+<li><a href="" aria-current="page">CameraBufferRecordingOptions</a></li></ul>
+<h1>Interface CameraBufferRecordingOptions</h1></div>
+<section class="tsd-panel tsd-comment">
+<div class="tsd-comment tsd-typography"><p>How a camera with the camera capabilities block records from its camera buffer, the block's <code>recording</code> option, which holds what is the camera's: its
+prebuffer and its <code>shouldRecord</code>. The camera records every video sensor that has a tier whose use is <code>'both'</code> or <code>'record'</code>, which a tier that states no
+use takes as <code>'both'</code>, as <a href="CameraVideoTierOptions.html#use" class="tsd-kind-property">CameraVideoTierOptions.use</a> sets out, and records each such tier, buffered or on demand. A plugin leaves a sensor out by
+giving every one of its tiers the use <code>'view'</code>: that sensor is viewed alone. A hub opens one recording for each sensor of a camera of more than one,
+whichever saw the motion, and the camera records each sensor's under its own recording and uploads each one's clips apart. A buffered tier is kept
+running while recording is allowed, and each recording reaches back the camera's <code>prebuffer</code> on it. A tier on demand, for a camera that cannot keep its
+streams open, has its stream started at a hub's recording open. A recorded tier is buffered where the camera states a prebuffer and the tier does not
+state <a href="CameraVideoTierOptions.html#recordondemand" class="tsd-kind-property">CameraVideoTierOptions.recordOnDemand</a> true, and is on demand otherwise, which means one sensor can be buffered and another on demand. A
+block that leaves the option out, or gives it empty, records each such tier on demand, and one that gives <code>false</code> in its place records nothing, as
+<a href="CameraCapabilitiesOptions.html#recording" class="tsd-kind-property">CameraCapabilitiesOptions.recording</a> sets out.</p>
+<p>A hub's recording of a sensor is served from that sensor's served tier: the best buffered tier it records of the sensor, or the best tier it records
+of the sensor where none is buffered, the best being the one with the most pixels, the higher bitrate deciding between two of one size. A sensor with a
+buffered tier therefore always serves from one, and its served tier is on demand only where every tier the camera records of it is. A recording served
+from an on-demand tier opens at that tier's first decodable keyframe, the lead-up's first where the stream brings one, and carries that lead-up. A
+recording served from a buffered tier opens at once on its camera buffer, and each tier it records on demand begins as its stream brings a keyframe.</p>
+<p>A camera records no two tiers of one quality of one sensor, and each tier it records costs its stream: each buffered tier's stream, on every sensor it
+records, is kept running while recording is allowed, and each on-demand tier's stream is started at each recording open of its sensor, which, where the
+served tier is on demand, falls inside the hub's wait for the recording's first picture. A plugin gives the use <code>'view'</code> to a tier the camera need not
+record.</p>
+<p>Such a camera uploads each clip a hub commands from the streams of the tiers it records of the clip's sensor, the served tier's first, and the stream of
+each tier it records carries the formats Apple's HomeKit Secure Video guide requires: HEVC video, at up to 3840x2160 and 24 or 30 frames per second, and
+Opus audio captured at 16 or 24 kHz. The guide also gives target bitrates, and says the maximums should not be exceeded: 4K at 4500 kbps average and
+5000 maximum, 2K at 2800 and 3000, 1080p at 1700 and 1800.
+Apple's service refuses a segment that is too large, and the rest of that clip is not uploaded. This testing shows 10 MB is the cap on a segment that
+service takes, which is why the camera holds each segment under it: it cuts a segment at a keyframe before it reaches that cap, and a stretch from one
+keyframe to the next that alone reaches the cap leaves as it stands, with a <code>segment-over-cap</code> problem on the camera's channel.</p>
+</div></section>
+<div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">CameraBufferRecordingOptions</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#prebuffer">prebuffer</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#shouldrecord">shouldRecord</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">start</span><span class="tsd-signature-symbol">:</span> <a href="CameraRecordingStart.html" class="tsd-signature-type tsd-kind-interface">CameraRecordingStart</a><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">boolean</span> <span class="tsd-signature-symbol">|</span> <a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal" class="tsd-signature-type external" target="_blank">AbortSignal</a><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L298">lib/controller/CameraController.ts:298</a></li></ul></aside>
+<section class="tsd-panel-group tsd-index-group">
+<section class="tsd-panel tsd-index-panel">
+<details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h5 class="tsd-index-heading uppercase">Index</h5></summary>
+<div class="tsd-accordion-details">
+<section class="tsd-index-section">
+<h3 class="tsd-index-heading tsd-anchor-link" id="properties">Properties<a href="#properties" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-index-list"><a href="#prebuffer" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>prebuffer?</span></a>
+<a href="#shouldrecord" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>should<wbr/>Record?</span></a>
+</div></section></div></details></section></section>
+<details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h2 class="tsd-anchor-link" id="properties-1">Properties<a href="#properties-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
+<section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="prebuffer"><code class="tsd-tag">Optional</code><span>prebuffer</span><a href="#prebuffer" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">prebuffer</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">boolean</span></div>
+<div class="tsd-comment tsd-typography"><p>Whether the camera buffers the tiers it records, and how far back each recording reaches on a buffered tier before a hub asks for it, in milliseconds.
+<code>true</code> buffers at 5000 milliseconds, and a whole number from 1 to 30000 buffers at that length. Left out, <code>false</code> or 0, the camera records each tier on
+demand. The library keeps each buffered tier running while the user's switch allows recording and the camera is in service, and, where its served
+tier is buffered, declines a hub's recording until the camera buffer holds this much of it. The library starts each tier on demand at a hub's recording
+open, the served tier's first where it is one of them, and holds each while a recording is open or Motion Detected reads raised. A camera whose served
+tier is on demand has about 11 seconds from a hub's open to its first picture before the hub closes the recording with the reason TIMEOUT. The camera
+controller's constructor throws a <code>TypeError</code> for any other value: a negative number, a fraction, a number above 30000, <code>NaN</code>, and a value of any other type.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L308">lib/controller/CameraController.ts:308</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="shouldrecord"><code class="tsd-tag">Optional</code><span>should<wbr/>Record</span><a href="#shouldrecord" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">shouldRecord</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">start</span><span class="tsd-signature-symbol">:</span> <a href="CameraRecordingStart.html" class="tsd-signature-type tsd-kind-interface">CameraRecordingStart</a><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">boolean</span> <span class="tsd-signature-symbol">|</span> <a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal" class="tsd-signature-type external" target="_blank">AbortSignal</a></div>
+<div class="tsd-comment tsd-typography"><p>Whether the camera records a hub's recording, asked once for each open a hub makes, the camera in service and, where its served tier is buffered,
+its camera buffer ready, before the library answers the hub's open, with what the <code>recording-started</code> event would carry, and answered on the spot. A
+hub opens one recording for each sensor of a camera that records more than one, milliseconds apart, and the function is asked at each sensor's open,
+the start naming its <code>sensorUUID</code>. It is asked before the stream of any tier the camera records on demand starts, which means a declined recording
+wakes no such stream. <code>false</code> declines the recording, which the library refuses in its answer to the open as busy, raising no problem and no
+recording event, and <code>true</code> records it.</p>
+<p>An <code>AbortSignal</code> records the recording until the signal aborts, and the library then ends each recording the signal answered and no other: its
+segment in progress goes to the hub as its last fragment, and <code>recording-ended</code> tells of it with the outcome <code>'aborted'</code>. One signal answered for
+several sensors' opens ends each of their recordings, and a plugin that ends one sensor's recording alone keeps a signal of its own for each
+<code>sensorUUID</code>. The end comes in the microtask after <code>abort()</code>
+returns, never inside it. A signal that has aborted already declines the recording as <code>false</code> does, and one that aborts after the hub's open is
+answered but before <code>recording-started</code> has reached every listener ends the recording as it starts, before any video is sent. A signal that has
+aborted declines every later open it answers, with no problem raised: the signal of a plugin's own event ends the open recording as the event ends
+and declines the open a hub makes after it with the same answer, and a plugin that ends one recording and records the next answers a new signal at
+each open, one signal for each recording ending that recording alone. The library reads nothing of the signal's reason. This is the one signal a
+plugin hands the library, where each of the camera's other signals goes from the library to the plugin. <code>AbortSignal.timeout</code> bounds a recording's
+length, and <code>AbortSignal.any</code> joins that bound to the plugin's own event.</p>
+<p>Ending a recording departs from the HomeKit Accessory Protocol specification, which has the accessory keep recording for as long as the hub's data
+stream session is active (section 10.6.3). A hub keeps everything the recording sent, its last fragment among it, and does not take the end as the end
+of its event: in testing it left the stream open, which the library closes itself once its close wait has passed, finalized the clip, and with Motion
+Detected still raised asked for another recording about 19 seconds after the end, once, which a signal that has aborted declines. With Motion Detected
+cleared as the recording ended it asked for none. The signal writes nothing to Motion Detected, and a plugin clears it with the end.</p>
+<p>Any other answer, a promise among them, records the recording with a <code>plugin-failure</code> problem on the camera's channel once for each configuration of
+the camera, and a throw records it with one at each call, each printed where nothing subscribes to that channel. Whatever the answer, a recording
+whose call stopped the recorder is refused the same way as one answered <code>false</code>: the camera left service, even for a moment, the function stating its
+source away or unpublishing its accessory, recording was turned off, the camera was switched off or manually disabled, or the camera was reset or
+removed. The camera controller's constructor throws a <code>TypeError</code> for a value that is not a function.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L341">lib/controller/CameraController.ts:341</a></li></ul></aside></section></section></details></div>
+<div class="col-sidebar">
+<div class="page-menu">
+<div class="tsd-navigation settings">
+<details class="tsd-accordion"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>Settings</h3></summary>
+<div class="tsd-accordion-details">
+<div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span>
+<ul id="tsd-filter-options">
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li></ul></div>
+<div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
+<details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>On This Page</h3></summary>
+<div class="tsd-accordion-details">
+<details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Properties</summary>
+<div><a href="#prebuffer"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>prebuffer</span></a><a href="#shouldrecord"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>should<wbr/>Record</span></a></div></details></div></details></div>
+<div class="site-menu">
+<nav class="tsd-navigation"><a href="../modules.html">@homebridge/hap-nodejs</a>
+<ul class="tsd-small-nested-navigation" id="tsd-nav-container">
+<li>Loading...</li></ul></nav></div></div></div><footer></footer>
+<div class="overlay"></div></body></html>

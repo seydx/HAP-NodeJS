@@ -82,7 +82,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "eslint-plugin-format": "2.0.1",
     "fast-srp-hap": "2.0.5",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "tweetnacl": "1.0.3",
     "typedoc": "0.28.20",
     "typescript": "6.0.3",

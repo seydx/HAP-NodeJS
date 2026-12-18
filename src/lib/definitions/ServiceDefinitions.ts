@@ -264,8 +264,8 @@ export class CameraBufferManagement extends Service {
     super(displayName, CameraBufferManagement.UUID, subtype)
 
     // Required Characteristics
-    this.addCharacteristic(Characteristic.BufferUploadCommand)
     this.addCharacteristic(Characteristic.BufferActivityCommand)
+    this.addCharacteristic(Characteristic.BufferUploadCommand)
     this.addCharacteristic(Characteristic.BufferEventCommand)
     this.addCharacteristic(Characteristic.BufferEventSequenceNumber)
     this.addCharacteristic(Characteristic.CameraRecordingPublishingPoint)
@@ -283,8 +283,8 @@ export class CameraCapabilities extends Service {
     super(displayName, CameraCapabilities.UUID, subtype)
 
     // Required Characteristics
-    this.addCharacteristic(Characteristic.Version)
     this.addCharacteristic(Characteristic.CameraCapabilitiesData)
+    this.addCharacteristic(Characteristic.Version)
 
     // Optional Characteristics
     this.addOptionalCharacteristic(Characteristic.ManuallyDisabled)
@@ -302,9 +302,9 @@ export class CameraClientCertificateManagement extends Service {
     super(displayName, CameraClientCertificateManagement.UUID, subtype)
 
     // Required Characteristics
-    this.addCharacteristic(Characteristic.CameraClientCSR)
     this.addCharacteristic(Characteristic.CameraClientCertificate)
     this.addCharacteristic(Characteristic.CameraClientCertificateStatus)
+    this.addCharacteristic(Characteristic.CameraClientCSR)
   }
 }
 Service.CameraClientCertificateManagement = CameraClientCertificateManagement
@@ -319,14 +319,16 @@ export class CameraGlobalOperatingMode extends Service {
     super(displayName, CameraGlobalOperatingMode.UUID, subtype)
 
     // Required Characteristics
+    this.addCharacteristic(Characteristic.CameraOperatingModeIndicator)
     this.addCharacteristic(Characteristic.HomeKitCameraActive)
     this.addCharacteristic(Characteristic.StreamingEnabled)
-    this.addCharacteristic(Characteristic.CameraOperatingModeIndicator)
 
     // Optional Characteristics
     this.addOptionalCharacteristic(Characteristic.ManuallyDisabled)
     this.addOptionalCharacteristic(Characteristic.NightVision)
+    this.addOptionalCharacteristic(Characteristic.OperatingStateResponse)
     this.addOptionalCharacteristic(Characteristic.ThirdPartyCameraActive)
+    this.addOptionalCharacteristic(Characteristic.ThirdPartyCameraInUse)
   }
 }
 Service.CameraGlobalOperatingMode = CameraGlobalOperatingMode
@@ -357,9 +359,10 @@ export class CameraMotionZones extends Service {
     super(displayName, CameraMotionZones.UUID, subtype)
 
     // Required Characteristics
-    this.addCharacteristic(Characteristic.Version)
     this.addCharacteristic(Characteristic.Active)
     this.addCharacteristic(Characteristic.CameraZones)
+    this.addCharacteristic(Characteristic.SensorUUID)
+    this.addCharacteristic(Characteristic.Version)
   }
 }
 Service.CameraMotionZones = CameraMotionZones
@@ -374,14 +377,14 @@ export class CameraMultiTierRTPStreamManagement extends Service {
     super(displayName, CameraMultiTierRTPStreamManagement.UUID, subtype)
 
     // Required Characteristics
-    this.addCharacteristic(Characteristic.StreamingEnabled)
-    this.addCharacteristic(Characteristic.StatusActive)
-    this.addCharacteristic(Characteristic.SupportedVideoStreamTiers)
-    this.addCharacteristic(Characteristic.SupportedAudioStreamTiers)
-    this.addCharacteristic(Characteristic.SupportedRTPConfiguration)
-    this.addCharacteristic(Characteristic.SetupEndpoints)
     this.addCharacteristic(Characteristic.RTPStreamingControl)
     this.addCharacteristic(Characteristic.SensorUUID)
+    this.addCharacteristic(Characteristic.StreamingEnabled)
+    this.addCharacteristic(Characteristic.SupportedAudioStreamTiers)
+    this.addCharacteristic(Characteristic.SupportedVideoStreamTiers)
+    this.addCharacteristic(Characteristic.StatusActive)
+    this.addCharacteristic(Characteristic.SupportedRTPConfiguration)
+    this.addCharacteristic(Characteristic.SetupEndpoints)
   }
 }
 Service.CameraMultiTierRTPStreamManagement = CameraMultiTierRTPStreamManagement
@@ -499,16 +502,16 @@ export class CameraWebRTCStreamManagement extends Service {
     super(displayName, CameraWebRTCStreamManagement.UUID, subtype)
 
     // Required Characteristics
-    this.addCharacteristic(Characteristic.WebRTCSolicitOffer)
-    this.addCharacteristic(Characteristic.WebRTCProvideAnswer)
-    this.addCharacteristic(Characteristic.WebRTCStreamingControl)
-    this.addCharacteristic(Characteristic.WebRTCNumberOfActiveSessions)
-    this.addCharacteristic(Characteristic.WebRTCReoffer)
-    this.addCharacteristic(Characteristic.WebRTCUpdateSession)
-    this.addCharacteristic(Characteristic.WebRTCSupportedVideoStreamTiers)
-    this.addCharacteristic(Characteristic.WebRTCSupportedAudioStreamTiers)
-    this.addCharacteristic(Characteristic.StreamingEnabled)
     this.addCharacteristic(Characteristic.SensorUUID)
+    this.addCharacteristic(Characteristic.StreamingEnabled)
+    this.addCharacteristic(Characteristic.WebRTCNumberOfActiveSessions)
+    this.addCharacteristic(Characteristic.WebRTCProvideAnswer)
+    this.addCharacteristic(Characteristic.WebRTCReoffer)
+    this.addCharacteristic(Characteristic.WebRTCSolicitOffer)
+    this.addCharacteristic(Characteristic.WebRTCStreamingControl)
+    this.addCharacteristic(Characteristic.WebRTCSupportedAudioStreamTiers)
+    this.addCharacteristic(Characteristic.WebRTCSupportedVideoStreamTiers)
+    this.addCharacteristic(Characteristic.WebRTCUpdateSession)
   }
 }
 Service.CameraWebRTCStreamManagement = CameraWebRTCStreamManagement

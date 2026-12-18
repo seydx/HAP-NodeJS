@@ -27,7 +27,7 @@ Three things changed, and each one moves work from the home hub to the camera.
 
 Apple's guide doesn't give these features a name. Apple's own name for them is **HKSV3**, and it shows on the wire: the keys that protect a recording are addressed with the prefix `hksv3:`.
 
-There's more in the guide than those three things. A camera can describe more than one lens, for instance. In my testing the Home app shows such a camera as one camera with one live view, taken from whichever lens the camera listed first when it was paired. I'll leave the rest of that for Part 2.
+There's more in the guide than those three things. A camera can describe more than one lens, for instance. On iOS 27.3 the Home app shows each lens of such a camera, one at a time, and a hub asks to record each. I'll leave the rest of that for Part 2.
 
 ### The Big Picture
 
@@ -193,17 +193,26 @@ Each sensor's multi-tier stream service and WebRTC stream service must each be l
 
 #### More Than One Sensor
 
-The guide lets Camera Capabilities list several sensors, each with a type, an intent, and stream services of its own. Here's what the Home app does with a second one today: nothing.
+The guide lets Camera Capabilities list several sensors, each with a type, an intent, and stream services of its own. On iOS 27.3 the Home app shows each
+of them, and a hub asks for a recording of each. What follows was seen on a video doorbell of two sensors, its first Primary with the Main intent and its
+second Generic with the Package intent.
 
-- A camera of two sensors is shown as one camera with one live view, and that view is the sensor whose stream services carry the lowest instance IDs. On a fresh pairing that's the sensor listed first.
-- A sensor's type and intent decide nothing. A Generic sensor listed first was shown ahead of a Primary one listed second. A second sensor with the Package intent was treated no differently, on a plain camera and on a video doorbell.
-- The second sensor's stream services are written to for one thing only: a hub's Streaming Enabled.
-- On a paired camera the view follows the instance IDs. Reordering Camera Capabilities, or raising the configuration number, moves nothing.
-- The camera is provisioned once, with one certificate, one Camera Key and one publishing point. Nothing in provisioning names a sensor.
+- The Home app on an iPhone shows the camera's sensors one at a time, with a small icon at the bottom left of the view that changes between them.
+- At each view at home the iPhone sets up a stream of every sensor, writing Setup Endpoints on the second sensor's multi-tier service 0.2 to 0.7 seconds
+  after the first's. A view of a camera of two sensors costs two streams.
+- A hub wrote Solicit Offer on both sensors' WebRTC services 23 milliseconds apart, and both sessions took their keys. _Inferred_: that was a view from away.
+- A hub opens a recording of each sensor at motion, whichever sensor saw it, each naming its sensor, and no upload command names one (section 7).
+- A clip of such a camera names its sensor, or the Home app shows "No Recording" for it (appendix A). The second sensor's side of a clip shows "No
+  Recording" where that sensor was never recorded.
+- The camera is provisioned once, with one certificate, one Camera Key and one publishing point, as a plain camera of two sensors was before iOS 27.3.
+  Nothing in provisioning names a sensor.
 
-So list your main view first, and give it the lowest numbers. A camera that lists a package view ahead of its main view shows the package view alone.
+Before iOS 27.3 the Home app showed a camera of two sensors as one camera with one live view, the sensor whose stream services carry the lowest instance
+IDs, and controllers wrote nothing to the second sensor's services but a hub's Streaming Enabled.
 
-A clip may say which sensor it came from, with one line in its multivariant playlist (appendix A). Clips with the line and without it were accepted and looked the same in the Home app.
+Read in Apple's software on a Mac: the HomeKit daemon of macOS 27.3 builds a camera's list of sensors behind a switch that was off in 27.2.1, and records
+each sensor of a camera that lists two or more by itself, each with a recording session and an upload session of its own. A hub was seen to open each
+recording and to write a Start for each, under a Session ID of its own (section 7).
 
 #### Behind A Bridge
 
@@ -652,6 +661,9 @@ sequenceDiagram
 
 A hub connects within about 150 milliseconds of Motion Detected rising. It reads Camera Recording Management's Active, subscribes to Motion Detected, Contributing Sensors, Active and Manually Disabled, writes Setup Data Stream Transport, and opens a HomeKit Data Stream. Over that stream it sends the request HAP already defines for recordings: `dataSend.open` with the type `ipcamera.recording`, the target `controller` and the reason `record`. From motion to that request is usually 50 to 250 milliseconds.
 
+- **On a camera of more than one sensor a hub opens one recording for each sensor**, on one data stream, 7 to 12 milliseconds apart, whichever sensor saw
+  the motion, as seen on a doorbell of two sensors. Each open's `metadata` carries `sensorUUID`, the 16 bytes of the sensor it wants. On a camera of one
+  sensor the open carries no `metadata`.
 - **Motion only brings the hub. It doesn't decide anything.** With Motion Detected raised and nothing moving in the picture, a hub pulled five fragments, judged every one not worth recording, and kept nothing. The verdict turned at the very fragment in which a person walked into view.
 - A hub asks even when the Motion Sensor's Status Active reads false.
 - A camera with no Data Stream Transport Management is connected to at motion, subscribed to, and left alone about five seconds later.
@@ -715,6 +727,16 @@ At the first fragment it judges Should Record, a hub writes **Buffer Upload Comm
 - The camera answers with a Clip ID. Nothing I tried depends on its value. The hub's own Session ID, handed back, works fine.
 - **Apple has indicated** that answering with the clip's own session number, the `<N>` of its `session_<N>/` folder, is fine, and that the value isn't really used at this time.
 - The Start arrives 5 to 11 milliseconds after its verdict, typically two to four seconds after the motion.
+
+**No upload command names a sensor**, and neither does a verdict. Every time a hub names stands a whole number of milliseconds from the stamp of its
+recording's first fragment, to within a microsecond, even where fragments are no whole number of milliseconds long. On a camera of more than one sensor
+that time is what tells two recordings apart. A hub writes a Start for each sensor's recording, each under a Session ID of its own, and on a doorbell of
+two sensors each Start stood within 160 nanoseconds of its own recording's stamp.
+
+- **In HAP-NodeJS** each recorded sensor's stamps stand apart from the others' by a fixed part of a millisecond, its place among the recorded sensors over
+  their number, and a time names the sensor whose part of a millisecond it keeps.
+- Told apart by that time alone, both recordings of one event were kept: each clip was **accepted** whole, and the Home app played the event with both
+  lenses.
 
 When the hub is done it writes Command 3, Stop, for the same Session ID, with a Stop timestamp and the Stop Action Finalize. The Stop timestamp names the end of the last fragment judged Should Record.
 
@@ -897,7 +919,11 @@ The service also accepts a clip with no encryption at all, and the Home app play
 
 A camera that publishes the new services is asked for its snapshots over the HomeKit Data Stream, and only there. HAP's older `/resource` request is never used for such a camera. Neither Apple's guide nor HAP describes this exchange.
 
-**The request** is `dataSend.open` with the type `ipcamera.snapshot`, the target `controller` and the reason `snapshot`. Its metadata carries `imageWidth` and `imageHeight`, and usually a `reason`.
+**The request** is `dataSend.open` with the type `ipcamera.snapshot`, the target `controller` and the reason `snapshot`. Its metadata carries `imageWidth`
+and `imageHeight`, usually a `reason`, and `sensorUUID`, the 16 bytes of the sensor whose picture it wants, on a camera of one sensor too. Every open seen
+named the first sensor.
+
+**In HAP-NodeJS** a snapshot shows the sensor its open names, and the first sensor where it names none or one the camera doesn't list.
 
 **The reply** is shaped like one chunk of a recording:
 
@@ -921,7 +947,8 @@ A doorbell is a camera with HAP's Doorbell service on the same accessory. A pres
 - **A press brings a recording by itself.** With no motion raised, a hub opened a data stream and asked for a recording 50 milliseconds after a press, commanded an upload, and kept the clip. The new services carry no list of recording triggers, and none is needed.
 - A press brings the alert's snapshots at once, as section 9 describes.
 - A doorbell records on motion exactly as a camera does.
-- A doorbell with two sensors is shown as a plain camera with two sensors is: one view, the first sensor's.
+- On iOS 27.3 a doorbell with two sensors shows each sensor, and a hub asks for a recording of each, as section 2 describes. Before 27.3 it showed one
+  view, the first sensor's.
 
 ### 11. Refusals And Failures In One Place
 
@@ -983,7 +1010,7 @@ These are the questions whose answers would change what you build, or explain so
 - _Untested_: any network but mine. Every view from away left one home network, where host candidates were enough.
 - _Untested_: six WebRTC sessions at once, which the guide requires. Two devices watching together share one session, and I never had more than a few.
 - _Untested_: a request to resend a lost packet. None has ever arrived.
-- _Untested_: whether any Apple device shows a second sensor. None I tried does.
+- _Untested_: a second sensor's view on any device but an iPhone, and a plain camera of two sensors, rather than a doorbell, on iOS 27.3.
 - _Untested_: motion zones. I publish the service, and I haven't tested what a hub writes to it.
 - _Untested_: the Privacy Mode Active answer to a Solicit Offer, which the guide defines. I've only refused with Error.
 - _Untested_: how talkback from away sounds when a camera plays it as it arrives. Everything I listened to had been laid end to end first.
@@ -1082,7 +1109,9 @@ The value of the date line is the base64, with padding, of this JSON, its fields
 - The `kid` is the key identifier as the key's address spells it, in lowercase hexadecimal, without `hksv3:` and `.key`.
 - _Untested_: a start later than the clip's arrival, and how far back a start may reach. Twenty minutes back was placed.
 
-A clip may name the sensor it came from with one more line in the multivariant playlist, after `#EXT-X-INDEPENDENT-SEGMENTS`:
+A clip names the sensor it came from with one more line in the multivariant playlist, directly after the date line. On a camera of more than one sensor
+it's **required**: on iOS 27.3 the Home app showed "No Recording" for a clip without it, and played a clip that differed by that line alone. On a camera of
+one sensor it's **not required**, and such a clip plays without it. The UUID is in capitals:
 
 ```text
 #EXT-X-SESSION-DATA:DATA-ID="com.apple.homekit.sensor-id",VALUE="<the sensor's UUID>"

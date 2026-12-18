@@ -2,6 +2,7 @@ import type { Mock, MockInstance } from 'vitest'
 
 import type { CameraControllerServiceMap, CameraRecordingDelegate, CameraRecordingEnd, CameraStreamingDelegate } from '../controller/index.js'
 import type { AccessoryInformation } from '../definitions/index.js'
+import type { CameraReporter } from './diagnostics/CameraReporter.js'
 import type { BufferRecorder, LevelPacket, RecorderPacket, RecordingAdmission } from './recording/BufferRecorder.js'
 import type { CameraRecordingConfiguration, RecordingManagementState, RecordingPacket } from './RecordingManagement.js'
 import type { CameraSnapshotRequest } from './StreamingOptions.js'
@@ -26,6 +27,7 @@ import {
   mockRecordingOptions,
   mockStreamingOptions,
   NUMBERED_ACCESSORY_UUID,
+  SECOND_VIDEO_SENSOR,
 } from '../../test-utils/cameraFixtures.js'
 import { DataStreamClient } from '../../test-utils/dataStreamClient.js'
 import { captureDebug } from '../../test-utils/engineDebug.js'
@@ -93,6 +95,29 @@ function recordingDelegate(record: RecordingRequest): RecordingDelegate {
   })
 }
 
+// The recorded sensor of a row that hands capabilities, in lowercase as a camera holds it.
+const SENSOR = FIRST_VIDEO_SENSOR.uuid.toLowerCase()
+
+// The capabilities of a camera with the block that records one sensor through the recorder given: its feed, made with the reporter given unless the row
+// hands one, that sensor's recorder, and that sensor the one the camera lists.
+function oneSensor(
+  reporter: CameraReporter,
+  recorder: CameraRecordingDelegate & { admit?: (streamId: number) => RecordingAdmission },
+  feed = new ServedRecordings({
+    reporter,
+    sensors: [SENSOR],
+  }),
+): NonNullable<ConstructorParameters<typeof RecordingManagement>[5]> {
+  return {
+    feed,
+    recorders: new Map([
+      [SENSOR, recorder],
+    ]),
+    reporter,
+    sensors: [SENSOR],
+  }
+}
+
 // A standalone camera that records: a configuration selected and recording switched on, each through its characteristic, its management made with the
 // capabilities a row hands, and none otherwise.
 function recordingCamera(delegate: CameraRecordingDelegate, capabilities?: ConstructorParameters<typeof RecordingManagement>[5]): RecordingManagement {
@@ -155,9 +180,12 @@ function signalOf(delegate: RecordingDelegate, call = 0): AbortSignal {
   return delegate.handleRecordingStreamRequest.mock.calls[call][1]!
 }
 
+// The management's one live recording stream, whichever sensor it records, absent once none stands.
 function recordingStreamOf(management: RecordingManagement): unknown {
   // @ts-expect-error: private access
-  return management.recordingStream
+  const [stream] = management.recordingStreams.values()
+
+  return stream
 }
 
 describe('RecordingManagement', () => {
@@ -694,10 +722,6 @@ describe('RecordingManagement', () => {
     it('answers an open its capabilities\' admit refuses with the refusal\'s reason, telling the delegate nothing and holding no stream, and serves one it '
       + 'admits through the admission\'s serving function, while a management whose capabilities hold no admit asks its delegate', async () => {
       const { reporter } = problemsOf()
-      const capabilities = {
-        feed: new ServedRecordings({ reporter, sensorUUID: FIRST_VIDEO_SENSOR.uuid }),
-        reporter,
-      }
       const serve = vi.fn(async function* (signal?: AbortSignal): AsyncGenerator<RecordingPacket> {
         await aborted(signal!)
       })
@@ -717,7 +741,8 @@ describe('RecordingManagement', () => {
         yield packet(100, true)
       })
       const updateRecordingActive = vi.spyOn(delegate, 'updateRecordingActive')
-      const management = new RecordingManagement(undefined, delegate, new Set([EventTriggerOption.MOTION]), undefined, undefined, { ...capabilities, admit })
+      const capabilities = oneSensor(reporter, Object.assign(delegate, { admit }))
+      const management = new RecordingManagement(undefined, delegate, new Set([EventTriggerOption.MOTION]), undefined, undefined, capabilities)
 
       // Active is assigned directly: the policy reads recording allowed and the delegate has heard nothing of it before an open the management lets
       // through.
@@ -766,7 +791,7 @@ describe('RecordingManagement', () => {
       const asked = recordingDelegate(async function* () {
         yield packet(100, true)
       })
-      const plain = new RecordingManagement(undefined, asked, new Set([EventTriggerOption.MOTION]), undefined, undefined, capabilities)
+      const plain = new RecordingManagement(undefined, asked, new Set([EventTriggerOption.MOTION]), undefined, undefined, oneSensor(reporter, asked))
 
       plain.recordingManagementService.getCharacteristic(Characteristic.Active).setValue(Characteristic.Active.ACTIVE)
 
@@ -791,17 +816,16 @@ describe('RecordingManagement', () => {
       const delegate = recordingDelegate(async function* () {
         yield packet(100, true)
       })
-      const management = new RecordingManagement(undefined, delegate, new Set([EventTriggerOption.MOTION]), undefined, undefined, {
-        admit: () => ({
+      const triggers = new Set([EventTriggerOption.MOTION])
+      const management = new RecordingManagement(undefined, delegate, triggers, undefined, undefined, oneSensor(reporter, Object.assign(delegate, {
+        admit: (): RecordingAdmission => ({
           admitted: true,
           closing: () => [],
           hubClosed,
           levelRefused: vi.fn(),
           serve,
         }),
-        feed: new ServedRecordings({ reporter, sensorUUID: FIRST_VIDEO_SENSOR.uuid }),
-        reporter,
-      })
+      })))
 
       management.recordingManagementService.getCharacteristic(Characteristic.Active).value = Characteristic.Active.ACTIVE
 
@@ -863,7 +887,10 @@ describe('RecordingManagement', () => {
         }
         await aborted(signal!)
       })
-      const feed = Object.assign(new ServedRecordings({ reporter, sensorUUID: FIRST_VIDEO_SENSOR.uuid }), { holding: true })
+      const feed = Object.assign(new ServedRecordings({
+        reporter,
+        sensors: [SENSOR],
+      }), { holding: true })
       const begin = vi.spyOn(feed, 'begin')
       const delegate = recordingDelegate(async function* () {
         yield packet(100, true)
@@ -875,17 +902,16 @@ describe('RecordingManagement', () => {
           level: { tierId: 3 },
         },
       ]
-      const management = new RecordingManagement(undefined, delegate, new Set([EventTriggerOption.MOTION]), undefined, undefined, {
-        admit: () => ({
+      const triggers = new Set([EventTriggerOption.MOTION])
+      const management = new RecordingManagement(undefined, delegate, triggers, undefined, undefined, oneSensor(reporter, Object.assign(delegate, {
+        admit: (): RecordingAdmission => ({
           admitted: true,
           closing: () => last,
           hubClosed: vi.fn(),
           levelRefused,
           serve,
         }),
-        feed,
-        reporter,
-      })
+      }), feed))
 
       management.recordingManagementService.getCharacteristic(Characteristic.Active).value = Characteristic.Active.ACTIVE
 
@@ -1251,14 +1277,9 @@ describe('RecordingManagement', () => {
         yield packet(0, true)
       })
       const { reporter } = problemsOf()
-      const management = recordingCamera(delegate, {
-        feed: new ServedRecordings({ reporter, sensorUUID: FIRST_VIDEO_SENSOR.uuid }),
-        reporter,
-      })
+      const management = recordingCamera(delegate, oneSensor(reporter, delegate))
       const served = vi.spyOn(ServedRecording.prototype, 'add')
 
-      // @ts-expect-error: private access
-      management.producerReferenceTime = true
       vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-12T00:00:00.000Z'))
 
       const client = await DataStreamClient.connect(management.dataStreamManagement)
@@ -1429,10 +1450,8 @@ describe('RecordingManagement', () => {
 
         return delegate
       }
-      const reporting = recordingCamera(closing(), {
-        feed: new ServedRecordings({ reporter, sensorUUID: FIRST_VIDEO_SENSOR.uuid }),
-        reporter,
-      })
+      const reportingDelegate = closing()
+      const reporting = recordingCamera(reportingDelegate, oneSensor(reporter, reportingDelegate))
       const legacy = recordingCamera(closing())
       const sentence = '[HDS 192.0.2.1] CameraRecordingDelegate failed to handle closing the stream 1: Error: The delegate failed to close the recording.'
 
@@ -2646,11 +2665,12 @@ describe('RecordingManagement', () => {
     /* A recording camera, handed a published context, its recording switched on and its services kept, whose snapshots are answered with the row's
      * picture, each call a spy. With the capabilities block the block's snapshot function answers them, the camera keeping the legacy delegate its fixture
      * gives, and it records from its camera buffer on demand, its recorded tier marked keepRunning and holding a keyframe, which its recorder serves a
-     * recording from at once. A legacy camera, when the row asks for one, answers them through its delegate's handler and records through that delegate,
+     * recording from at once. It lists the fixture's two sensors, recording the first and viewing the second alone, or the first alone where the row asks
+     * for a camera of one sensor. A legacy camera, when the row asks for one, answers them through its delegate's handler and records through that delegate,
      * whose recording yields an initialization segment and then waits on its signal. The delegate is handed to no camera with the block, and the function
      * to no legacy camera.
      */
-    function snapshotCamera(capabilities = true, picture = PICTURE): {
+    function snapshotCamera(capabilities = true, picture = PICTURE, alone = false): {
       camera: CameraController
       delegate: SnapshotDelegate
       management: RecordingManagement
@@ -2673,7 +2693,13 @@ describe('RecordingManagement', () => {
       const camera = new CameraController(capabilities
         ? {
             ...buffered.options,
-            cameraCapabilities: { ...buffered.options.cameraCapabilities, snapshot },
+            cameraCapabilities: {
+              ...buffered.options.cameraCapabilities,
+              snapshot,
+              videoSensors: alone
+                ? [recordedSensor]
+                : buffered.options.cameraCapabilities.videoSensors,
+            },
           }
         : createCameraControllerOptions(mockRecordingOptions, mockStreamingOptions, 2, delegate))
 
@@ -2968,6 +2994,96 @@ describe('RecordingManagement', () => {
         { height: 720, reason: ResourceRequestReason.PERIODIC, width: 1280 },
         { height: 720, reason: ResourceRequestReason.EVENT, width: 1280 },
         { height: 720, reason: undefined, width: 1280 },
+      ])
+    })
+
+    it.each([
+      {
+        alone: false,
+        keyframe: undefined,
+        named: SECOND_VIDEO_SENSOR.uuid,
+        shown: SECOND_VIDEO_SENSOR.uuid,
+        what: 'the second sensor, which the camera views alone and does not record, with the keyframe its tiers hold, none',
+      },
+      {
+        alone: false,
+        keyframe: { height: 36, width: 64 },
+        named: 'D3000003-0000-4000-8000-000000000003',
+        shown: FIRST_VIDEO_SENSOR.uuid,
+        what: 'a sensor the camera does not list, which reads as the first sensor',
+      },
+      {
+        alone: false,
+        keyframe: { height: 36, width: 64 },
+        named: undefined,
+        shown: FIRST_VIDEO_SENSOR.uuid,
+        what: 'no sensor, which reads as the first sensor',
+      },
+      {
+        alone: true,
+        keyframe: { height: 36, width: 64 },
+        named: FIRST_VIDEO_SENSOR.uuid,
+        shown: FIRST_VIDEO_SENSOR.uuid,
+        what: 'the one sensor of a camera of one sensor',
+      },
+    ])('hands the snapshot function the sensor an open names, $what', async ({ alone, keyframe, named, shown }) => {
+      const { management, snapshot } = snapshotCamera(true, PICTURE, alone)
+      const client = await DataStreamClient.connect(management.dataStreamManagement)
+      const sensor = (named === undefined)
+        ? {}
+        : {
+            sensorUUID: uuid.write(named),
+          }
+
+      openSnapshot(client, 2, {
+        imageHeight: 360,
+        imageWidth: 640,
+        reason: 1,
+        ...sensor,
+      })
+      await settle()
+
+      // The keyframe each request carries, read by its size.
+      expect(snapshot.mock.calls.map(([request]) => ({
+        ...request,
+        keyframe: request.keyframe && { height: request.keyframe.height, width: request.keyframe.width },
+      }))).toEqual([
+        {
+          height: 360,
+          keyframe,
+          reason: ResourceRequestReason.EVENT,
+          sensorUUID: shown.toLowerCase(),
+          width: 640,
+        },
+      ])
+    })
+
+    it.each([
+      [
+        'an empty answer',
+        (snapshot: Mock<SnapshotFunction>): unknown => snapshot.mockResolvedValue(Buffer.alloc(0)),
+      ],
+      [
+        'a rejection',
+        (snapshot: Mock<SnapshotFunction>): unknown => snapshot.mockRejectedValue(new Error('The camera failed.')),
+      ],
+    ])('names the sensor an open names in the problem of its snapshot function\'s failure, %s', async (_name, fail) => {
+      const { problems } = problemsOf(NUMBERED_ACCESSORY_UUID)
+      const { management, snapshot } = snapshotCamera()
+      const client = await DataStreamClient.connect(management.dataStreamManagement)
+
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      fail(snapshot)
+      openSnapshot(client, 2, {
+        imageHeight: 360,
+        imageWidth: 640,
+        reason: 1,
+        sensorUUID: uuid.write(SECOND_VIDEO_SENSOR.uuid),
+      })
+      await settle()
+
+      expect(problems.filter(({ kind }) => kind === 'plugin-failure').map(problem => ('sensorUUID' in problem) && problem.sensorUUID)).toEqual([
+        SECOND_VIDEO_SENSOR.uuid.toLowerCase(),
       ])
     })
 
@@ -3284,6 +3400,203 @@ describe('RecordingManagement', () => {
           ],
           streamId: 1,
         },
+      ])
+    })
+  })
+
+  describe('a camera of more than one sensor', () => {
+    const FIRST = 'd1000001-0000-4000-8000-000000000001'
+    const SECOND = 'd2000002-0000-4000-8000-000000000002'
+    const UNRECORDED = 'd3000003-0000-4000-8000-000000000003'
+    const BUSY = { reason: HDSProtocolSpecificErrorReason.BUSY, status: HDSStatus.PROTOCOL_SPECIFIC_ERROR }
+    const SUCCESS = { reason: HDSStatus.SUCCESS, status: HDSStatus.SUCCESS }
+
+    // An open's metadata naming the sensor given by its 16 bytes, as a hub sends it.
+    function named(sensorUUID: string): { metadata: { sensorUUID: Buffer } } {
+      return {
+        metadata: {
+          sensorUUID: uuid.write(sensorUUID),
+        },
+      }
+    }
+
+    // A camera with the block that lists three sensors and records the first two, each through a recorder of its own whose recording runs until its
+    // stream closes, with recording allowed unless the row says otherwise, and the lines its management's debug name prints.
+    function twoRecorded(allowed = true): { logged: string[], management: RecordingManagement, recorders: RecordingDelegate[] } {
+      const logged: string[] = []
+      const enabled = createDebug.disable()
+      const log = (createDebug as unknown as { log: (...args: unknown[]) => void }).log
+
+      ;(createDebug as unknown as { log: (...args: unknown[]) => void }).log = (...args: unknown[]) => {
+        logged.push(format(...args))
+      }
+      createDebug.enable('HAP-NodeJS:Camera:RecordingManagement')
+      onTestFinished(() => {
+        (createDebug as unknown as { log: (...args: unknown[]) => void }).log = log
+        createDebug.disable()
+
+        if (enabled) {
+          createDebug.enable(enabled)
+        }
+      })
+
+      const { reporter } = problemsOf()
+      const recorders = [FIRST, SECOND].map(() => recordingDelegate(async function* (_streamId, signal) {
+        await aborted(signal!)
+      }))
+      const management = new RecordingManagement(undefined, recorders[0], new Set([EventTriggerOption.MOTION]), undefined, undefined, {
+        feed: new ServedRecordings({
+          reporter,
+          sensors: [FIRST, SECOND],
+        }),
+        recorders: new Map([
+          [FIRST, recorders[0]],
+          [SECOND, recorders[1]],
+        ]),
+        reporter,
+        sensors: [FIRST, SECOND, UNRECORDED],
+      })
+
+      if (allowed) {
+        management.recordingManagementService.getCharacteristic(Characteristic.Active).value = Characteristic.Active.ACTIVE
+      }
+
+      return { logged, management, recorders }
+    }
+
+    // The stream IDs each recorder was asked to serve.
+    function servedBy(recorders: readonly RecordingDelegate[]): number[][] {
+      return recorders.map(recorder => recorder.handleRecordingStreamRequest.mock.calls.map(([streamId]) => streamId!))
+    }
+
+    it('serves an open naming a recorded sensor from that sensor\'s recorder, one naming none, a sensor the camera does not list or anything but 16 bytes '
+      + 'from the first, one recording at a time for each sensor, and refuses one naming a listed sensor it does not record as busy once recording is '
+      + 'allowed, with a debug line naming that sensor', async () => {
+      const { logged, management, recorders } = twoRecorded(false)
+      const client = await DataStreamClient.connect(management.dataStreamManagement)
+      const refused = open(client, 9, named(UNRECORDED))
+
+      management.recordingManagementService.getCharacteristic(Characteristic.Active).value = Characteristic.Active.ACTIVE
+
+      const ids = [
+        open(client, 1, named(UNRECORDED)),
+        open(client, 2, named(SECOND)),
+        open(client, 3, named(SECOND)),
+        open(client, 4),
+        open(client, 5, named('e5000005-0000-4000-8000-000000000005')),
+        open(client, 6, {
+          metadata: {
+            sensorUUID: Buffer.alloc(15),
+          },
+        }),
+      ]
+
+      await settle()
+
+      expect(answer(client, refused)).toEqual({ reason: HDSProtocolSpecificErrorReason.NOT_ALLOWED, status: HDSStatus.PROTOCOL_SPECIFIC_ERROR })
+      expect(ids.map(id => answer(client, id))).toEqual([
+        BUSY,
+        SUCCESS,
+        BUSY,
+        SUCCESS,
+        BUSY,
+        BUSY,
+      ])
+      expect(servedBy(recorders)).toEqual([
+        [4],
+        [2],
+      ])
+      expect(logged.filter(line => line.includes('does not record'))).toEqual([
+        expect.stringContaining(`Rejecting DATA_SEND OPEN of recording stream 1 as busy, because the camera does not record the video sensor "${UNRECORDED}".`),
+      ])
+    })
+
+    it('hands each stream\'s acknowledgment and its connection\'s close to its own sensor\'s recorder, two hubs using one stream ID on two connections', async () => {
+      const { management, recorders } = twoRecorded()
+      const hubs = [
+        await DataStreamClient.connect(management.dataStreamManagement),
+        await DataStreamClient.connect(management.dataStreamManagement),
+      ]
+
+      open(hubs[0], 1, named(FIRST))
+      open(hubs[1], 1, named(SECOND))
+      await settle()
+
+      expect(servedBy(recorders)).toEqual([
+        [1],
+        [1],
+      ])
+
+      acknowledge(hubs[1])
+      await settle()
+
+      expect(recorders.map(recorder => recorder.acknowledgeStream.mock.calls)).toEqual([
+        [],
+        [
+          [1],
+        ],
+      ])
+
+      hubs[0].closeSocket()
+      await settle()
+
+      expect(recorders.map(recorder => recorder.closeRecordingStream.mock.calls)).toEqual([
+        [
+          [1, undefined],
+        ],
+        [],
+      ])
+    })
+
+    it('closes every sensor\'s recording at HomeKit Camera Active off as not allowed, and at its destroy as cancelled', async () => {
+      const closed = await Promise.all([
+        (management: RecordingManagement) => management.operatingModeService.updateCharacteristic(Characteristic.HomeKitCameraActive, false),
+        (management: RecordingManagement) => management.destroy(),
+      ].map(async (end) => {
+        const { management, recorders } = twoRecorded()
+        const client = await DataStreamClient.connect(management.dataStreamManagement)
+
+        open(client, 1, named(FIRST))
+        open(client, 2, named(SECOND))
+        await settle()
+        end(management)
+        await settle()
+
+        return [
+          closeEvents(client).map(({ reason, streamId }) => [streamId, reason]),
+          recorders.map(recorder => recorder.closeRecordingStream.mock.calls),
+        ]
+      }))
+
+      expect(closed).toEqual([
+        [
+          [
+            [1, HDSProtocolSpecificErrorReason.NOT_ALLOWED],
+            [2, HDSProtocolSpecificErrorReason.NOT_ALLOWED],
+          ],
+          [
+            [
+              [1, HDSProtocolSpecificErrorReason.NOT_ALLOWED],
+            ],
+            [
+              [2, HDSProtocolSpecificErrorReason.NOT_ALLOWED],
+            ],
+          ],
+        ],
+        [
+          [
+            [1, HDSProtocolSpecificErrorReason.CANCELLED],
+            [2, HDSProtocolSpecificErrorReason.CANCELLED],
+          ],
+          [
+            [
+              [1, HDSProtocolSpecificErrorReason.CANCELLED],
+            ],
+            [
+              [2, HDSProtocolSpecificErrorReason.CANCELLED],
+            ],
+          ],
+        ],
       ])
     })
   })

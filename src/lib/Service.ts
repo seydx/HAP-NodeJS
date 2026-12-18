@@ -914,10 +914,11 @@ export class Service extends EventEmitter {
   }
 
   /**
-   * Returns a JSON representation of this service suitable for delivering to HAP clients.
+   * Returns a JSON representation of this service suitable for delivering to HAP clients, each characteristic the connection may not read, as the
+   * accessory decides, answered with its default value.
    * @private
    */
-  toHAP(connection: HAPConnection, contactGetHandlers = true): Promise<ServiceJsonObject> {
+  toHAP(connection: HAPConnection, contactGetHandlers = true, readable: (characteristic: Characteristic) => boolean = () => true): Promise<ServiceJsonObject> {
     return new Promise((resolve, reject) => {
       assert(this.iid, `iid cannot be undefined for service '${this.displayName}'`)
       assert(this.characteristics.length, `service '${this.displayName}' does not have any characteristics!`)
@@ -979,7 +980,7 @@ export class Service extends EventEmitter {
 
       for (const characteristic of this.characteristics) {
         missingCharacteristics.add(characteristic)
-        characteristic.toHAP(connection, contactGetHandlers).then((value) => {
+        characteristic.toHAP(connection, contactGetHandlers, readable(characteristic)).then((value) => {
           if (!timeout) {
             return // if timeout is undefined, response was already sent out
           }

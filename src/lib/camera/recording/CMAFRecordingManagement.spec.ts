@@ -32,6 +32,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   bufferCamera,
   createCameraControllerOptions,
+  FIRST_VIDEO_SENSOR,
   frames,
   handPublishedContext,
   keptRunning,
@@ -42,6 +43,7 @@ import {
   recordedAlone,
   recordingUses,
   savedMapOf,
+  SECOND_VIDEO_SENSOR,
   streamsOf,
   twoSensorCameraOptions,
 } from '../../../test-utils/cameraFixtures.js'
@@ -127,10 +129,13 @@ const CAMERA = 'b1b2c3d4-0000-4000-8000-000000000001'
 // closing form.
 const TARGET_DURATION = 15
 
-// The options of a feed whose problems no row here reads, its reporter of no camera and its recorded sensor a synthetic one.
+// The recorded sensor of the management rows' camera, a synthetic one, which each recording of their feed is of.
+const QUIET_SENSOR = 'b1b2c3d4-0000-4000-8000-00000000000a'
+
+// The options of a feed whose problems no row here reads, its reporter of no camera and its one recorded sensor the synthetic one.
 const QUIET_FEED: ServedRecordingsOptions = {
   reporter: detachedReporter(),
-  sensorUUID: 'b1b2c3d4-0000-4000-8000-00000000000a',
+  sensors: [QUIET_SENSOR],
 }
 const DAY = 24 * 60 * 60 * 1000
 // The warning a change listener's throw under one of the library's own updates raises, for a listener that throws `The listener failed.`
@@ -181,17 +186,24 @@ const STATED: Readonly<Record<CameraVideoQuality, { readonly average: number, re
 // The fixture sensor's stated sound, 24 kbps, in bits per second.
 const STATED_SOUND = 24000
 
-// The recorded tiers a management takes: each tier given by its identifier and quality with the bit rates its quality states, the first given served
-// unless another is named, and the fixture sensor's sound.
+// The recorded tiers a management takes, of its one recorded sensor, the synthetic one: each tier given by its identifier and quality with the bit rates
+// its quality states, the first given served unless another is named, the fixture sensor's sound, and the target duration of these rows. A camera of one
+// sensor names none in its clips.
 function recordedOf(tiers: readonly (readonly [number, CameraVideoQuality])[], served = tiers[0][0]): CMAFRecordingManagementOptions['recorded'] {
-  return {
-    served,
-    sound: STATED_SOUND,
-    tiers: new Map(tiers.map(([tierId, quality]) => [
-      tierId,
-      { ...STATED[quality], quality },
-    ])),
-  }
+  return new Map([
+    [
+      QUIET_SENSOR,
+      {
+        served,
+        sound: STATED_SOUND,
+        targetDuration: TARGET_DURATION,
+        tiers: new Map(tiers.map(([tierId, quality]) => [
+          tierId,
+          { ...STATED[quality], quality },
+        ])),
+      },
+    ],
+  ])
 }
 
 // The recorded tiers of a camera that records one High tier, the clip rows' served tier.
@@ -199,15 +211,14 @@ const RECORDED_HIGH = recordedOf([
   [1, CameraVideoQuality.HIGH],
 ])
 
-// The served recordings, the policy, the tiers recorded, the reporter and the target duration a management takes, the policy bound to no service and
-// allowing no recording, one High tier recorded, and the reporter one of no camera, which means each problem prints its bare sentence.
+// The served recordings, the policy, the tiers recorded with their target duration and the reporter a management takes, the policy bound to no service
+// and allowing no recording, one High tier recorded, and the reporter one of no camera, which means each problem prints its bare sentence.
 function options(): CMAFRecordingManagementOptions {
   return {
     feed: new ServedRecordings(QUIET_FEED),
     policy: new OperatingModePolicy(),
     recorded: RECORDED_HIGH,
     reporter: detachedReporter(),
-    targetDuration: TARGET_DURATION,
   }
 }
 
@@ -334,12 +345,13 @@ interface ClipCamera extends AsyncDisposable {
 }
 
 // What a clip camera is made with beside its mock's options: the UUID of its accessory, which names its record, whether it holds a Camera Key, the tiers
-// it records, the reporter its management reports through, and whether its recording carries sound.
+// it records, the reporter its management reports through, whether its recording carries sound, and the sensors it records, its recording the first's.
 interface ClipCameraOptions {
   accessoryUUID?: string
   key?: boolean
   recorded?: CMAFRecordingManagementOptions['recorded']
   reporter?: CameraReporter
+  sensors?: readonly string[]
   sound?: boolean
 }
 
@@ -359,11 +371,13 @@ async function clipCamera({
   key = true,
   recorded = RECORDED_HIGH,
   reporter = detachedReporter(),
+  sensors = [QUIET_SENSOR],
   sound = false,
   ...mockOptions
 }: MockIngestServerOptions & ClipCameraOptions = {}): Promise<ClipCamera> {
   const connection = buildEmitterConnection()
-  const feed = new ServedRecordings(QUIET_FEED)
+  const feed = new ServedRecordings({ ...QUIET_FEED, sensors })
+  const recording = feed.begin(sensors[0])
   const policy = new OperatingModePolicy()
   const recordingService = new Service.CameraRecordingManagement('', '')
   const operatingMode = new Service.CameraOperatingMode('', '')
@@ -383,7 +397,6 @@ async function clipCamera({
     policy,
     recorded,
     reporter,
-    targetDuration: TARGET_DURATION,
   })
 
   management.handleAccessoryContext({
@@ -421,11 +434,11 @@ async function clipCamera({
     mock,
     operatingMode,
     policy,
-    recording: feed.begin(),
+    recording,
     recordingService,
     served: [],
     wallClock: WALL_CLOCK,
-    writer: new ProducerReferenceTimeWriter(),
+    writer: new ProducerReferenceTimeWriter(recording.offset),
   }
 
   camera.recording.add(camera.writer.writePacket(initializationSegment(...tracksOf(sound)), camera.wallClock))
@@ -436,7 +449,7 @@ async function clipCamera({
 // Begins the camera's next recording, a stream whose first fragment the wall clock given places, stating the video given, the clip rows' H.264 track
 // unless named, alone unless it has sound.
 function begin(camera: ClipCamera, wallClock: number, sound = false, video = VIDEO): void {
-  camera.recording = camera.feed.begin()
+  camera.recording = camera.feed.begin(QUIET_SENSOR)
   camera.served = []
   camera.wallClock = wallClock
   camera.writer = new ProducerReferenceTimeWriter()
@@ -2078,7 +2091,6 @@ describe('cMAFRecordingManagement', () => {
         policy: camera.policy,
         recorded: RECORDED_HIGH,
         reporter: detachedReporter(),
-        targetDuration: TARGET_DURATION,
       })
 
       restarted.handleAccessoryContext(context(USERNAME))
@@ -3825,7 +3837,6 @@ describe('cMAFRecordingManagement', () => {
         policy: new OperatingModePolicy(),
         recorded: RECORDED_HIGH,
         reporter: detachedReporter(),
-        targetDuration: TARGET_DURATION,
       })
 
       management.handleAccessoryContext(context(USERNAME))
@@ -8531,6 +8542,173 @@ describe('cMAFRecordingManagement', () => {
     })
   })
 
+  describe('clips of a camera that records two sensors', () => {
+    const SECOND = 'c2b3c4d5-0000-4000-8000-00000000000b'
+
+    // A clip as a row reads its state.
+    interface ClipSessionState {
+      readonly state: string
+    }
+
+    // A span of NTP units of the nanoseconds given, rounded down, as a hub's time stands from a stamp.
+    const nanoseconds = (count: number): bigint => (BigInt(count) << 32n) / 1000000000n
+
+    // The clip rows' High tier recorded on each of the two sensors, each clip naming its sensor.
+    const TWO: CMAFRecordingManagementOptions['recorded'] = new Map([QUIET_SENSOR, SECOND].map(sensorUUID => [
+      sensorUUID,
+      {
+        ...RECORDED_HIGH.get(QUIET_SENSOR)!,
+        sensorUUID,
+      },
+    ]))
+
+    // A clip camera recording both sensors, its recording the first's.
+    async function twoSensorCamera(): Promise<ClipCamera> {
+      return await clipCamera({
+        recorded: TWO,
+        sensors: [QUIET_SENSOR, SECOND],
+      })
+    }
+
+    // The camera's recording of its second sensor, begun after the first's at one wall clock and cutting on the same instants, as a clip camera over the
+    // same management.
+    function secondOf(camera: ClipCamera): ClipCamera {
+      const recording = camera.feed.begin(SECOND)
+      const view: ClipCamera = {
+        ...camera,
+        recording,
+        served: [],
+        writer: new ProducerReferenceTimeWriter(recording.offset),
+      }
+
+      recording.add(view.writer.writePacket(initializationSegment(...tracksOf(false)), view.wallClock))
+
+      return view
+    }
+
+    // Serves the fragments given on each recording live, each judged Should Record once it is served.
+    async function serveBoth(cameras: readonly ClipCamera[], count: number): Promise<void> {
+      for (let fragment = 0; fragment < count; fragment++) {
+        for (const camera of cameras) {
+          serve(camera)
+          await judge(camera, camera.served.length - 1)
+        }
+      }
+    }
+
+    it('resumes a paused clip of the first sensor on that sensor\'s recording while the second\'s runs and is the newer', async () => {
+      await using first = await twoSensorCamera()
+      const second = secondOf(first)
+
+      await serveBoth([first, second], 1)
+
+      const clipID = await startAt(first, placeOf(first, 0))
+
+      await stopAt(first, endOf(first, 0), BufferUploadStopAction.PAUSE)
+      await serveBoth([first, second], 2)
+
+      // @ts-expect-error: private access
+      const [clip]: ClipSessionState[] = first.management.clips.keys()
+
+      await eventually(() => expect(clip.state).toBe('paused'))
+
+      expect(await startAt(first, placeOf(first, 2) - nanoseconds(64))).toBe(clipID)
+
+      await stopAt(first, endOf(first, 2))
+
+      expect((await ended(first, clipID)).type).toBe(CameraBufferEventType.CMAF_SESSION_STOP)
+      expect(paths(first).filter(path => path.includes('/segment_')).map(path => body(first, path))).toEqual([first.served[0], first.served[2]])
+    })
+
+    it('reads a verdict and a Start whose own sensor\'s recording is gone as naming no fragment while the other sensor\'s runs: the verdict moves nothing '
+      + 'of the other\'s and the Start is refused', async () => {
+      await using first = await twoSensorCamera()
+      const second = secondOf(first)
+
+      await serveBoth([first, second], 3)
+
+      const places = [0, 2].map(index => placeOf(first, index))
+
+      first.recording.drop()
+      await characteristic(first.management, Characteristic.BufferActivityCommand).handleSetRequest(encodeBufferActivityCommandRequest({
+        activity: BufferActivity.SHOULD_NOT_RECORD,
+        duration: FRAGMENT,
+        start: places[1],
+      }), first.connection)
+
+      expect(second.recording.latestShouldRecord).toBe(2)
+      await expect(startAt(first, places[0])).rejects.toBe(HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE)
+    })
+
+    it('joins each hub session\'s second Start at its five-minute cut, 64 nanoseconds before or 700 after, to its own sensor\'s next clip', async () => {
+      await using first = await twoSensorCamera()
+      const second = secondOf(first)
+
+      await serveBoth([first, second], 1)
+
+      const opened = [
+        await startAt(first, placeOf(first, 0)),
+        await startAt(second, placeOf(second, 0), SESSION + 1n),
+      ]
+
+      await serveBoth([first, second], 75)
+      await eventually(() => expect(new Set(paths(first).filter(path => /^session_\d+\/index\.m3u8$/.test(path))).size).toBe(4))
+      await stopAt(first, placeOf(first, 75))
+      await stopAt(second, placeOf(second, 75), BufferUploadStopAction.FINALIZE, SESSION + 1n)
+
+      const joined = [
+        await startAt(first, placeOf(first, 75) - nanoseconds(64), SESSION + 2n),
+        await startAt(second, placeOf(second, 75) + nanoseconds(700), SESSION + 3n),
+      ]
+
+      await serveBoth([first, second], 1)
+      await stopAt(first, endOf(first, 76), BufferUploadStopAction.FINALIZE, SESSION + 2n)
+      await stopAt(second, endOf(second, 76), BufferUploadStopAction.FINALIZE, SESSION + 3n)
+
+      expect((await Promise.all([
+        ...opened,
+        ...joined,
+      ].map(async clipID => await ended(first, clipID)))).map(({ type }) => type)).toEqual([
+        CameraBufferEventType.CMAF_SESSION_STOP,
+        CameraBufferEventType.CMAF_SESSION_STOP,
+        CameraBufferEventType.CMAF_SESSION_STOP,
+        CameraBufferEventType.CMAF_SESSION_STOP,
+      ])
+      expect(joined.map(clipID => body(first, `session_${clipID}/high/segment_1001.m4s`))).toEqual([first.served[75], second.served[75]])
+    })
+
+    it('joins a hub session\'s Start at its five-minute cut to a clip of its own sensor alone: a Start whose sensor\'s recording is gone joins no clip the '
+      + 'camera cut of the other sensor and is refused, and that sensor\'s own Start joins it', async () => {
+      await using first = await twoSensorCamera()
+      const second = secondOf(first)
+
+      await serveBoth([first, second], 1)
+
+      const opened = await startAt(second, placeOf(second, 0))
+
+      first.recording.drop()
+      await serveBoth([second], 75)
+      await eventually(() => expect(new Set(paths(second).filter(path => /^session_\d+\/index\.m3u8$/.test(path))).size).toBe(2))
+      await stopAt(second, placeOf(second, 75))
+
+      // The first sensor's time at the instant of the second's cut, which the first's recording would have stamped had it run on.
+      const cut = placeOf(second, 75) - second.recording.offset
+
+      await expect(startAt(first, cut - nanoseconds(64), SESSION + 1n)).rejects.toBe(HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE)
+
+      const joined = await startAt(second, placeOf(second, 75) + nanoseconds(700), SESSION + 2n)
+
+      await serveBoth([second], 1)
+      await stopAt(second, endOf(second, 76), BufferUploadStopAction.FINALIZE, SESSION + 2n)
+
+      expect((await Promise.all([opened, joined].map(async clipID => await ended(second, clipID)))).map(({ type }) => type)).toEqual([
+        CameraBufferEventType.CMAF_SESSION_STOP,
+        CameraBufferEventType.CMAF_SESSION_STOP,
+      ])
+      expect(body(second, `session_${joined}/high/segment_1001.m4s`)).toEqual(second.served[75])
+    })
+  })
+
   describe('camera controller wiring', () => {
     const KEYS = CMAFRecordingManagement.SERVICE_KEYS
     const ACCESSORY_UUID = uuid.generate('cmaf recording management wiring')
@@ -8591,18 +8769,36 @@ describe('cMAFRecordingManagement', () => {
       }
     }
 
+    /* Which video sensors a wired camera lists and which it records: the fixtures' two, recording the first, every tier of the second viewed alone; the
+     * first alone, a camera of one sensor; or the fixtures' two, recording the second, every tier of the first viewed alone.
+     */
+    type WiredSensors = 'first' | 'alone' | 'second'
+
     /* A camera with the capabilities block over the fixtures' video sensors that records its first sensor's best tier alone from its camera buffer,
      * buffered at the prebuffer given, and with none given on demand, its recorded tier marked keepRunning: a running tier whose buffer spans nothing.
      * Given false, the tier is on demand and nothing keeps it running, which means a hub's open raises its start. Beside it, its scripted streaming
-     * delegate and the stream its recorded tier's demand handed out, which a row writes as fragmented MP4. Given a shouldRecord, the camera asks it.
+     * delegate and the stream its recorded tier's demand handed out, which a row writes as fragmented MP4. Given a shouldRecord, the camera asks it, and
+     * given the sensors, it lists and records those.
      */
-    function wiredCamera(prebuffer?: number | false, shouldRecord?: CameraBufferRecordingOptions['shouldRecord']): {
+    function wiredCamera(prebuffer?: number | false, shouldRecord?: CameraBufferRecordingOptions['shouldRecord'], sensors: WiredSensors = 'first'): {
       camera: CameraController
       delegate: ScriptedTierDelegate
       tier: () => TierStream
     } {
       const { delegate, options, stream } = bufferCamera({ prebuffer: prebuffer ?? false, shouldRecord })
-      const [recordedSensor] = options.cameraCapabilities.videoSensors
+      const block = options.cameraCapabilities
+      const [first, second] = block.videoSensors
+      const recordedSensor = (sensors === 'second')
+        ? second
+        : first
+
+      if (sensors === 'alone') {
+        block.videoSensors = [first]
+      }
+
+      if (sensors === 'second') {
+        first.tiers = recordingUses([])
+      }
 
       recordedSensor.tiers = recordingUses([1])
 
@@ -8629,6 +8825,12 @@ describe('cMAFRecordingManagement', () => {
     function managementOf(camera: CameraController): CMAFRecordingManagement {
       // @ts-expect-error: private access
       return camera.cmafRecordingManagement
+    }
+
+    // The target duration each clip of the camera's first sensor states, the sensor a wired camera records.
+    function targetDurationOf(camera: CameraController): number {
+      // @ts-expect-error: private access
+      return managementOf(camera).clipContext.recorded.get(FIRST_VIDEO_SENSOR.uuid.toLowerCase())!.targetDuration as number
     }
 
     function feedOf(camera: CameraController): ServedRecordings {
@@ -8710,12 +8912,13 @@ describe('cMAFRecordingManagement', () => {
       written: number
     }
 
-    async function wiredClip(mockOptions: MockIngestServerOptions = {}, { bridge, shouldRecord, sound = false }: {
+    async function wiredClip(mockOptions: MockIngestServerOptions = {}, { bridge, sensors, shouldRecord, sound = false }: {
       bridge?: Bridge
+      sensors?: WiredSensors
       shouldRecord?: CameraBufferRecordingOptions['shouldRecord']
       sound?: boolean
     } = {}): Promise<WiredClip> {
-      const { camera, tier } = wiredCamera(undefined, shouldRecord)
+      const { camera, tier } = wiredCamera(undefined, shouldRecord, sensors)
       const accessory = await publishedWith(camera, bridge)
       const management = managementOf(camera)
       const connection = buildEmitterConnection()
@@ -8816,8 +9019,7 @@ describe('cMAFRecordingManagement', () => {
 
         camera.constructServices()
 
-        // @ts-expect-error: private access
-        return managementOf(camera).clipContext.targetDuration as number
+        return targetDurationOf(camera)
       })).toEqual([10, 13, 15, 40])
     })
 
@@ -8835,8 +9037,7 @@ describe('cMAFRecordingManagement', () => {
         cameras.push(camera)
         camera.constructServices()
 
-        // @ts-expect-error: private access
-        return managementOf(camera).clipContext.targetDuration as number
+        return targetDurationOf(camera)
       }
 
       expect([
@@ -9317,6 +9518,207 @@ describe('cMAFRecordingManagement', () => {
       expect(body(clip, `session_${clipID}/high/high.init`)).toEqual(clip.recording.run?.initialization)
       expect(clip.camera.recordingManagement!.recordingManagementService.testCharacteristic(Characteristic.SelectedCameraRecordingConfiguration)).toBe(false)
       expect(updateRecordingConfiguration).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['first', FIRST_VIDEO_SENSOR.uuid],
+      ['second', SECOND_VIDEO_SENSOR.uuid],
+    ] as const)('names the recorded sensor, the %s of two, on the line after the date line of each clip\'s multivariant playlist, its UUID in capitals', async (
+      sensors,
+      sensorUUID,
+    ) => {
+      await using clip = await wiredClip({}, { sensors })
+
+      await stream(clip)
+      await judge(clip, 0)
+
+      const clipID = await startAt(clip, placeOf(clip, 0))
+
+      await stopAt(clip, endOf(clip, 0))
+
+      expect((await ended(clip, clipID)).type).toBe(CameraBufferEventType.CMAF_SESSION_STOP)
+
+      // The camera holds each sensor's UUID in lowercase, which the line states in capitals.
+      const lines = body(clip, `session_${clipID}/index.m3u8`).toString().split('\n')
+      const date = lines.findIndex(line => line.startsWith('#EXT-X-SESSION-DATA:DATA-ID="com.apple.encrypted-datetime.timestamp",'))
+
+      expect(lines.slice(date + 1, date + 4)).toEqual([
+        `#EXT-X-SESSION-DATA:DATA-ID="com.apple.homekit.sensor-id",VALUE="${sensorUUID.toUpperCase()}"`,
+        '',
+        expect.stringMatching(/^#EXT-X-STREAM-INF:/),
+      ])
+    })
+
+    /* A published camera that records both its sensors, the first's High tier 1 and the second's Medium tier 2 and Low tier 3, every other tier viewed
+     * alone and each recorded tier kept running on demand, its HKSV3 management provisioned against a mock publishing point, with a recording of each
+     * sensor opened over one data stream connection in the order given, the streams cutting on the same instants, and each sensor's recording once it
+     * serves two segments of each tier it records.
+     */
+    async function twoSensorClips(order: readonly string[]): Promise<{
+      camera: CameraController
+      clips: Map<string, Pick<WiredClip, 'connection' | 'management' | 'mock' | 'recording'>>
+      mock: MockIngestServer
+    }> {
+      const { delegate, options } = bufferCamera({ prebuffer: false })
+      const [firstSensor, secondSensor] = options.cameraCapabilities.videoSensors
+
+      firstSensor.tiers = recordingUses([1]).map(tier => keptRunning(tier, tier.id === 1))
+      secondSensor.tiers = recordingUses([2, 3]).map(tier => keptRunning(tier, tier.id !== 1))
+
+      const camera = new CameraController(options)
+
+      cameras.push(camera)
+      await publishedWith(camera)
+
+      const management = managementOf(camera)
+      const connection = buildEmitterConnection()
+      const mock = await MockIngestServer.start({ clientCAs: authority.pem })
+
+      await writeCertificate(management, await certify(management, connection), connection)
+      await writeKey(management, CAMERA_KEY, connection)
+      await writePoint(management, {
+        serverCACertificates: [
+          {
+            certificate: new X509Certificate(INGEST_CERTIFICATES.serverCA).raw,
+          },
+        ],
+        url: mock.url,
+      }, connection)
+
+      const begin = vi.spyOn(feedOf(camera), 'begin')
+      const { dataStreamManagement, recordingManagementService } = camera.recordingManagement!
+      // Every recorded tier's stream states its picture's decode time zero at one synthetic wall clock, which lines both sensors' keyframes up.
+      const clock = ntpTime(Date.parse('2026-12-01T00:00:00.000Z'))
+      const streams = [
+        [FIRST_VIDEO_SENSOR, 1],
+        [SECOND_VIDEO_SENSOR, 2],
+        [SECOND_VIDEO_SENSOR, 3],
+      ].map(([sensor, tierId]) => streamsOf(delegate, tierId as number).find(({ tier }) => tier.sensorUUID === (sensor as typeof FIRST_VIDEO_SENSOR).uuid.toLowerCase())!)
+
+      recordingManagementService.getCharacteristic(Characteristic.Active).setValue(Characteristic.Active.ACTIVE)
+      await settle()
+
+      const client = await DataStreamClient.connect(dataStreamManagement)
+
+      for (const [index, sensorUUID] of order.entries()) {
+        client.request(Protocols.DATA_SEND, Topics.OPEN, {
+          metadata: {
+            sensorUUID: uuid.write(sensorUUID),
+          },
+          reason: 'motion',
+          streamId: index + 1,
+          target: 'controller',
+          type: 'ipcamera.recording',
+        })
+      }
+
+      await settle()
+
+      for (const stream of streams) {
+        stream.write(tierStreamInitialization({ parameterSets: TIER_STREAM_PARAMETER_SETS }))
+        frames(stream, 0, 2 * SEGMENT_FRAMES + 1, { clock })
+      }
+
+      const recordings = begin.mock.results.map(({ value }) => value as ServedRecording)
+      const clips = new Map(recordings.map(recording => [
+        recording.sensorUUID,
+        {
+          connection,
+          management,
+          mock,
+          recording,
+        },
+      ]))
+
+      await eventually(() => expect(recordings.map(({ length }) => length)).toEqual([2, 2]))
+      await eventually(() => expect(clips.get(SECOND_VIDEO_SENSOR.uuid.toLowerCase())!.recording.levels.get(3)?.at(-1)?.fragments).toHaveLength(2))
+
+      return { camera, clips, mock }
+    }
+
+    it.each([
+      [
+        'first',
+        [FIRST_VIDEO_SENSOR, SECOND_VIDEO_SENSOR],
+      ],
+      [
+        'second',
+        [SECOND_VIDEO_SENSOR, FIRST_VIDEO_SENSOR],
+      ],
+    ])('uploads a clip of each sensor of a camera that records two, its %s sensor opened and started first, each Start 64 nanoseconds before or 700 after '
+      + 'its recording\'s first stamp, each clip of its own sensor\'s tiers, bit rates and name', async (_name, sensors) => {
+      const order = sensors.map(({ uuid: sensorUUID }) => sensorUUID.toLowerCase())
+      const { clips, mock } = await twoSensorClips(order)
+      const clipIDs = new Map<string, bigint>()
+      // A span of NTP units of the nanoseconds given, rounded down.
+      const nanoseconds = (count: number): bigint => (BigInt(count) << 32n) / 1000000000n
+
+      await using _ = mock
+
+      for (const [index, sensorUUID] of order.entries()) {
+        const clip = clips.get(sensorUUID)!
+        const stray = (index === 0)
+          ? -nanoseconds(64)
+          : nanoseconds(700)
+
+        await judge(clip, 0)
+        clipIDs.set(sensorUUID, await startAt(clip, BigInt.asUintN(64, placeOf(clip, 0) + stray), SESSION + BigInt(index)))
+      }
+
+      for (const [index, sensorUUID] of order.entries()) {
+        const clip = clips.get(sensorUUID)!
+
+        await judge(clip, 1)
+        await stopAt(clip, endOf(clip, 1), BufferUploadStopAction.FINALIZE, SESSION + BigInt(index))
+      }
+
+      const [first, second] = [FIRST_VIDEO_SENSOR, SECOND_VIDEO_SENSOR].map(({ uuid: sensorUUID }) => sensorUUID.toLowerCase())
+      const linesOf = (sensorUUID: string): string[] => body(clips.get(sensorUUID)!, `session_${clipIDs.get(sensorUUID)}/index.m3u8`).toString().split('\n')
+
+      expect(await Promise.all([first, second].map(async sensorUUID => (await ended(clips.get(sensorUUID)!, clipIDs.get(sensorUUID)!)).type))).toEqual([
+        CameraBufferEventType.CMAF_SESSION_STOP,
+        CameraBufferEventType.CMAF_SESSION_STOP,
+      ])
+      expect([first, second].map(sensorUUID => linesOf(sensorUUID).filter(line => line.includes('sensor-id') || line.startsWith('#EXT-X-STREAM-INF:')
+        || line.endsWith('/index.m3u8')))).toEqual([
+        [
+          `#EXT-X-SESSION-DATA:DATA-ID="com.apple.homekit.sensor-id",VALUE="${first.toUpperCase()}"`,
+          expect.stringMatching(/^#EXT-X-STREAM-INF:BANDWIDTH=1800000,AVERAGE-BANDWIDTH=1700000,/),
+          'high/index.m3u8',
+        ],
+        [
+          `#EXT-X-SESSION-DATA:DATA-ID="com.apple.homekit.sensor-id",VALUE="${second.toUpperCase()}"`,
+          expect.stringMatching(/^#EXT-X-STREAM-INF:BANDWIDTH=800000,AVERAGE-BANDWIDTH=768000,/),
+          'mid/index.m3u8',
+          expect.stringMatching(/^#EXT-X-STREAM-INF:BANDWIDTH=190000,AVERAGE-BANDWIDTH=180000,/),
+          'low/index.m3u8',
+        ],
+      ])
+      expect([first, second].map(sensorUUID => paths(clips.get(sensorUUID)!).filter(path => path.startsWith(`session_${clipIDs.get(sensorUUID)}/`)
+        && path.includes('/segment_')).length)).toEqual([2, 4])
+    })
+
+    it('names no sensor in the multivariant playlist of a clip of a camera of one video sensor, its date line followed by the empty line', async () => {
+      await using clip = await wiredClip({}, { sensors: 'alone' })
+
+      await stream(clip)
+      await judge(clip, 0)
+
+      const clipID = await startAt(clip, placeOf(clip, 0))
+
+      await stopAt(clip, endOf(clip, 0))
+
+      expect((await ended(clip, clipID)).type).toBe(CameraBufferEventType.CMAF_SESSION_STOP)
+
+      const playlist = body(clip, `session_${clipID}/index.m3u8`).toString()
+      const lines = playlist.split('\n')
+      const date = lines.findIndex(line => line.startsWith('#EXT-X-SESSION-DATA:DATA-ID="com.apple.encrypted-datetime.timestamp",'))
+
+      expect(lines.slice(date + 1, date + 3)).toEqual([
+        '',
+        expect.stringMatching(/^#EXT-X-STREAM-INF:/),
+      ])
+      expect(playlist).not.toContain('com.apple.homekit.sensor-id')
     })
 
     it('uploads a wired recording\'s sound as audio1 segments under its own track\'s box, and sends the hub each fragment over the data stream as served, '
@@ -9871,7 +10273,11 @@ describe('cMAFRecordingManagement', () => {
         const begin = vi.spyOn(feed, 'begin')
         const management = new RecordingManagement(mockRecordingOptions, delegate, new Set([EventTriggerOption.MOTION]), undefined, undefined, {
           feed,
+          recorders: new Map([
+            [QUIET_SENSOR, delegate],
+          ]),
           reporter: detachedReporter(),
+          sensors: [QUIET_SENSOR],
         })
         const packets = skeletonPackets()
 

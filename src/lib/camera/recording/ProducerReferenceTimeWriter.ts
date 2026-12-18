@@ -119,8 +119,10 @@ function sampleEntriesOf(packet: Buffer, trackBoxes: readonly Mp4TrackBox[]): Ma
 /**
  * Writes a producer reference time box before each media fragment of one recording stream, the box a hub reads the recording's clock from. The video
  * track and its timescale come from the latest initialization segment. The clock is one anchor plus each fragment's decode time: the anchor is the wall
- * clock handed with the stream's first stamped fragment, the one its first picture is stamped at, less that fragment's decode time, and every later box
- * counts on from the first by the recording's own timeline.
+ * clock handed with the stream's first stamped fragment, the one its first picture is stamped at, less that fragment's decode time, with the writer's
+ * offset added, and every later box counts on from the first by the recording's own timeline. The wall clock is a whole millisecond, which means the
+ * first box states a whole millisecond plus the offset, and a hub that steps from it by whole milliseconds keeps that offset in every time it names: a
+ * camera that records more than one sensor gives each sensor's recordings an offset of its own below a millisecond, which tells their times apart.
  *
  * A packet holding no boxes, the one-byte end marker among them, or boxes holding neither an initialization segment nor a fragment, goes out as it came.
  * Every other packet the writer cannot place a box in, or time, is refused with an error naming the contract it breaks.
@@ -142,6 +144,16 @@ export class ProducerReferenceTimeWriter {
   private readonly levels = new Map<number, StampedTracks>()
 
   private anchor?: bigint
+
+  private readonly offset: bigint
+
+  /**
+   * Makes the writer of one recording stream.
+   * @param offset - What the anchor adds, in NTP units, below a millisecond: 0 for a recording of a camera's first recorded sensor.
+   */
+  constructor(offset = 0n) {
+    this.offset = offset
+  }
 
   /**
    * Answers the packet to send in place of one the recording yielded.
@@ -303,7 +315,7 @@ export class ProducerReferenceTimeWriter {
     const elapsed = ntpSpan(decodeTime, video.timescale)
 
     if (wallClock !== undefined) {
-      this.anchor ??= ntpTime(wallClock) - elapsed
+      this.anchor ??= ntpTime(wallClock) - elapsed + this.offset
     }
 
     if (this.anchor === undefined) {

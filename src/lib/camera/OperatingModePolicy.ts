@@ -254,15 +254,12 @@ const WRITE_ORDER: readonly OperatingModeField[] = [
   ...CAPABILITY_BLOCK_FIELDS,
 ]
 
-// Every projection of these fields takes admin-only write. A write through any projection, which the refresh carries to every other, needs an admin.
+/* The fields whose projections the policy marks admin-only for writes. A write through any projection, which the refresh carries to every other, needs an
+ * admin. The definitions mark every field type Apple's metadata marks, which is why the set holds the fields projected through a generic type alone: the
+ * recording's Active, whose definition every Active service shares.
+ */
 const ADMIN_ONLY_FIELDS: ReadonlySet<OperatingModeField> = new Set<OperatingModeField>([
   'recordingActive',
-  'recordingAudioActive',
-  'eventSnapshotsActive',
-  'periodicSnapshotsActive',
-  'homeKitCameraActive',
-  'operatingModeIndicator',
-  'motionEnabled',
 ])
 
 // Each of these lists the field characteristics one subscribed service can carry, read when a pass runs, after the definitions have populated the characteristic types.
@@ -1006,7 +1003,8 @@ export class OperatingModePolicy implements Disposable {
       this.align(field, this.stored.get(field) ?? DEFAULTS[field], [projections[projections.length - 1]])
     }
 
-    // The mark lands after the bind, and the configuration change its setProps emits finds the characteristic already held.
+    // The mark of a field the definitions leave unmarked lands after the bind, and the configuration change its setProps emits finds the characteristic
+    // already held.
     if (ADMIN_ONLY_FIELDS.has(field)) {
       characteristic.setProps({
         adminOnlyAccess: [Access.WRITE],
@@ -1029,7 +1027,7 @@ export class OperatingModePolicy implements Disposable {
   }
 
   // Runs one pass over the service at once and another at each of its configuration changes. A pass that finds the projections unchanged does nothing: a
-  // change that adds or removes no field characteristic, the admin-only mark's own setProps among them, costs nothing.
+  // change that adds or removes no field characteristic, the setProps of the recording's Active mark among them, costs nothing.
   private follow(service: Service, fields: () => FieldCharacteristic[]): void {
     this.reconcile(service, fields())
 

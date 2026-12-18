@@ -163,10 +163,11 @@ interface ModernChange {
   recording?: CameraBufferRecordingOptions | false
   snapshot?: CameraCapabilitiesOptions['snapshot']
   tiers?: CameraVideoTier[]
+  zones?: boolean
 }
 
 /* A camera with the camera capabilities block that records from its camera buffer, its first sensor recording tier 1, keeping tier 2 running where the row
- * says, drawing its zones through a function, and its streaming delegate a script, its options changed as the row gives.
+ * says, drawing its zones through a function unless the row says not, and its streaming delegate a script, its options changed as the row gives.
  */
 function modern(change: ModernChange = {}): BufferCamera & { camera: CameraController } {
   const camera = bufferCamera(change.recording === false
@@ -175,7 +176,9 @@ function modern(change: ModernChange = {}): BufferCamera & { camera: CameraContr
   const [sensor] = camera.options.cameraCapabilities.videoSensors
 
   sensor.tiers = (change.tiers ?? recordingUses([1])).map(tier => keptRunning(tier, (change.keepRunning === true) && (tier.id === 2)))
-  sensor.motionZones = motionZonesFunction()
+  sensor.motionZones = change.zones === false
+    ? undefined
+    : motionZonesFunction()
 
   if (change.recording === false) {
     camera.options.cameraCapabilities.recording = false
@@ -483,6 +486,37 @@ describe('Accessory.replaceController', () => {
           await vi.advanceTimersByTimeAsync(CONFIGURATION_PASS_WAIT)
 
           expect(host._accessoryInfo!.getConfigVersion() - number).toBe(raised)
+        }
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    // A camera with neither recording nor zones nor a sensor beside motion raises no configuration change of its own as its replacement configures, which
+    // is why its pass comes from the replacement's own request.
+    it('moves once at a changed tier of a camera that only streams, at the next configuration pass, alone and through a bridge', async () => {
+      vi.useFakeTimers({
+        toFake: ['setTimeout', 'clearTimeout'],
+      })
+
+      try {
+        for (const topology of ['alone', 'bridged'] as const) {
+          const { accessory, host } = hosted(topology)
+          const streaming = { occupancy: false, recording: false, zones: false } as const
+          const first = modern(streaming)
+
+          accessory.configureController(first.camera)
+          await publish(host, username())
+          await vi.advanceTimersByTimeAsync(CONFIGURATION_PASS_WAIT)
+
+          const number = host._accessoryInfo!.getConfigVersion()
+
+          const tiers = recordingUses([1]).filter(tier => tier.id !== 3)
+
+          accessory.replaceController(first.camera, modern({ ...streaming, tiers }).camera)
+          await vi.advanceTimersByTimeAsync(CONFIGURATION_PASS_WAIT)
+
+          expect(host._accessoryInfo!.getConfigVersion() - number).toBe(1)
         }
       } finally {
         vi.useRealTimers()

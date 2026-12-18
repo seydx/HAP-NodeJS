@@ -1,3 +1,4 @@
+import type { SerializedAccessory } from '../Accessory.js'
 import type { CharacteristicChange } from '../Characteristic.js'
 import type { CameraControllerOptions, CameraControllerServiceMap } from '../controller/index.js'
 import type { HAPConnection } from '../util/eventedhttp.js'
@@ -689,11 +690,17 @@ describe('motion attribution', () => {
     })
 
     it('refuses a user pairing\'s write of a motion enabled cached without the admin-only mark, leaving the value and the policy', async () => {
-      const restored = cachedAccessory(numberedAccessory(cameraOf()))
-      const motionEnabled = restored.getService(Service.MotionSensor)!.getCharacteristic(Characteristic.MotionEnabled)
-      motionEnabled.setProps({ adminOnlyAccess: null })
+      // The accessory as its cache holds it once saved with no admin-only mark on Motion Enabled, read back through the cache's JSON.
+      const json = JSON.parse(JSON.stringify(Accessory.serialize(numberedAccessory(cameraOf())))) as SerializedAccessory
+      const sensor = json.services.find(service => service.UUID === Service.MotionSensor.UUID)!
+      const saved = sensor.characteristics.find(characteristic => characteristic.UUID === Characteristic.MotionEnabled.UUID)!
 
-      expect(motionEnabled.props.adminOnlyAccess).toBeUndefined()
+      delete saved.props.adminOnlyAccess
+
+      const restored = Accessory.deserialize(json)
+      const motionEnabled = restored.getService(Service.MotionSensor)!.getCharacteristic(Characteristic.MotionEnabled)
+
+      expect(motionEnabled.props.adminOnlyAccess).toEqual([Access.WRITE])
 
       const camera = cameraOf()
       const accessory = numberedAccessory(camera, new IdentifierCache(USERNAME), restored)

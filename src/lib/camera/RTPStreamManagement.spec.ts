@@ -36,7 +36,7 @@ import {
 } from '../camera/index.js'
 import { Characteristic, CharacteristicEventTypes } from '../Characteristic.js'
 import { CameraController } from '../controller/index.js'
-import { HAPStatus } from '../HAPServer.js'
+import { HAPHTTPCode, HAPStatus } from '../HAPServer.js'
 import { AccessoryInfo, PermissionTypes } from '../model/AccessoryInfo.js'
 import { IdentifierCache } from '../model/IdentifierCache.js'
 import { awaitEventOnce } from '../util/promise-utils.js'
@@ -1011,7 +1011,7 @@ describe('RTPStreamManagement', () => {
       }
     })
 
-    it('holds no answer from a prepare that settles after the stream turns off: its writer reads an error then and once the stream is back on', async () => {
+    it('holds no answer from a prepare that settles after the stream turns off: its writer is refused then and reads an error once it is back on', async () => {
       const handleStreamRequest = vi.spyOn(MockDelegate.prototype, 'handleStreamRequest').mockImplementation(() => undefined)
       const connection = hubConnection()
       const prepared = new Promise<PrepareStreamCallback>((resolve) => {
@@ -1025,7 +1025,7 @@ describe('RTPStreamManagement', () => {
 
       expect(handleStreamRequest).not.toHaveBeenCalled()
       await expect(written).resolves.toBeUndefined()
-      await expect(readSetupEndpoints(connection)).resolves.toBe('AgEC')
+      await expect(readSetupEndpoints(connection)).rejects.toBe(HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE)
       // The session ends with one STOP, sent once the prepare callback has returned, and its close listener stays the connection's only one, because the
       // late answer holds nothing.
       expect(rtp.streamStatus).toBe(0)
@@ -1184,6 +1184,20 @@ describe('RTPStreamManagement', () => {
       vi.restoreAllMocks()
     })
 
+    // Publishes the camera and answers the port its server listens on.
+    async function publishCamera(): Promise<number> {
+      const listening: Promise<[port: number, hostname: string]> = awaitEventOnce(accessory, AccessoryEventTypes.LISTENING)
+      await accessory.publish({
+        username: serverUsername,
+        pincode: accessoryInfo.pincode,
+        category: Categories.IP_CAMERA,
+        advertiser: MDNSAdvertiser.BONJOUR,
+        port: 0,
+      })
+
+      return (await listening)[0]
+    }
+
     // A connection that pair-verifies with the published accessory, as a hub's does, and keeps its encrypted session.
     async function pairedClient(port: number): Promise<HAPHTTPClient> {
       const client = new HAPHTTPClient('127.0.0.1', port)
@@ -1198,16 +1212,7 @@ describe('RTPStreamManagement', () => {
     }
 
     it('answers the writer\'s read with its own answer and another paired connection\'s read with an error', async () => {
-      const listening: Promise<[port: number, hostname: string]> = awaitEventOnce(accessory, AccessoryEventTypes.LISTENING)
-      await accessory.publish({
-        username: serverUsername,
-        pincode: accessoryInfo.pincode,
-        category: Categories.IP_CAMERA,
-        advertiser: MDNSAdvertiser.BONJOUR,
-        port: 0,
-      })
-      const [port] = await listening
-
+      const port = await publishCamera()
       const writer = await pairedClient(port)
       const other = await pairedClient(port)
       const id = {
@@ -1235,6 +1240,23 @@ describe('RTPStreamManagement', () => {
         sessionIdentifier: HUB_SESSION,
       })
       expect(await read(other)).toBe('AgEC')
+    })
+
+    it('answers a read of Setup Endpoints and Selected RTP Stream Configuration with 207 and -70412 while the camera is off', async () => {
+      const client = await pairedClient(await publishCamera())
+      const { service } = camera.streamManagements[0]
+      const ids = [Characteristic.SetupEndpoints, Characteristic.SelectedRTPStreamConfiguration].map(type => ({
+        aid: accessory.aid!,
+        iid: service.getCharacteristic(type).iid!,
+      }))
+
+      camera.recordingManagement!.operatingModeService.updateCharacteristic(Characteristic.HomeKitCameraActive, false)
+
+      const { statusCode, body } = await client.sendCharacteristicRead(ids)
+
+      expect(statusCode).toBe(HAPHTTPCode.MULTI_STATUS)
+      expect(body.characteristics).toHaveLength(ids.length)
+      expect(body.characteristics).toEqual(expect.arrayContaining(ids.map(id => ({ ...id, status: HAPStatus.NOT_ALLOWED_IN_CURRENT_STATE }))))
     })
   })
 

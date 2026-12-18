@@ -475,8 +475,8 @@ export interface TwoSensorZones {
 }
 
 // A camera with the camera capabilities block over the first and the second video sensor, in that order, which states no recording option, records every
-// tier of the first sensor on demand from its camera buffer, and which the motion sensor's and the zones' wiring rows drive as a camera with more than
-// one video sensor, each sensor taking the motionZones function given for it.
+// tier of both sensors on demand from its camera buffer, and which the motion sensor's and the zones' wiring rows drive as a camera with more than one
+// video sensor, each sensor taking the motionZones function given for it.
 export function twoSensorCameraOptions(zones: TwoSensorZones = {}): CameraControllerCapabilitiesOptions {
   return capabilitiesCameraOptions({
     videoSensors: [
@@ -487,9 +487,9 @@ export function twoSensorCameraOptions(zones: TwoSensorZones = {}): CameraContro
   })
 }
 
-/* The first sensor's tiers of a camera that records the tiers a row gives by their ids: each given tier follows the camera, which records it, and states
- * recordOnDemand where the row lists it as on demand, and every other tier states the use 'view'. The camera records them in the sensor's order, whatever
- * the order a row gives them in.
+/* A sensor's tiers, the fixture's, of a camera that records the tiers a row gives by their ids: each given tier follows the camera, which records it, and
+ * states recordOnDemand where the row lists it as on demand, and every other tier states the use 'view', which is how a row leaves the sensor out of
+ * recording where it gives none. The camera records them in the sensor's order, whatever the order a row gives them in.
  */
 export function recordingUses(tierIds: readonly number[], onDemand: readonly number[] = []): CameraVideoTier[] {
   return FIXTURE_TIERS.map((tier): CameraVideoTier => {
@@ -525,14 +525,17 @@ export function keptRunning(tier: CameraVideoTier, keepRunning: boolean): Camera
     : { ...tier, keepRunning }
 }
 
-/* The two-sensor camera with its block's recording option the one given, and its streaming delegate a script. A row that states no prebuffer records
- * buffered at the default: the option left out, and an object given without a prebuffer key, take a prebuffer of true, which by default records every
- * tier of the first sensor buffered at 5000 milliseconds. Any other value goes through untouched, a prebuffer the row states and a value that is no
- * object among them, which is how a row holds the refusal of a recording option that is not an object, and how a row states a camera on demand.
+/* The two-sensor camera with its block's recording option the one given, and its streaming delegate a script. Every tier of its second sensor states the
+ * use 'view', which means the camera records its first sensor alone and views its second: a row goes on testing one recorded sensor beside a sensor the
+ * camera does not record, and a row that records both states the second sensor's uses. A row that states no prebuffer records buffered at the default:
+ * the option left out, and an object given without a prebuffer key, take a prebuffer of true, which by default records every tier of the first sensor
+ * buffered at 5000 milliseconds. Any other value goes through untouched, a prebuffer the row states and a value that is no object among them, which is
+ * how a row holds the refusal of a recording option that is not an object, and how a row states a camera on demand.
  */
 export function bufferCamera(recording?: CameraBufferRecordingOptions): BufferCamera {
   const options = twoSensorCameraOptions()
   const block = options.cameraCapabilities!
+  const [first, second] = block.videoSensors
   const delegate = scriptedTierDelegate()
   const buffered = (recording === undefined) || ((typeof recording === 'object') && (recording !== null) && !('prebuffer' in recording))
     ? { prebuffer: true, ...recording }
@@ -546,6 +549,13 @@ export function bufferCamera(recording?: CameraBufferRecordingOptions): BufferCa
         ...block,
         recording: buffered,
         streaming: { ...block.streaming, delegate },
+        videoSensors: [
+          first,
+          {
+            ...second,
+            tiers: recordingUses([]),
+          },
+        ],
       },
     },
     stream: () => delegate.tierDemandStarted.mock.calls.at(-1)![0],

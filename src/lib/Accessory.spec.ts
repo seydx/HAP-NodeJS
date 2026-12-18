@@ -33,9 +33,10 @@ import { format } from 'node:util'
 
 import createDebug from 'debug'
 import tweetnacl from 'tweetnacl'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
+  bufferCamera,
   capabilitiesCameraOptions,
   createCameraControllerOptions,
   FIRST_VIDEO_SENSOR,
@@ -43,6 +44,7 @@ import {
   MOCK_IMAGE,
   snapshotFunction,
 } from '../test-utils/cameraFixtures.js'
+import { CertificateAuthority } from '../test-utils/certificateAuthority.js'
 import { buildEmitterConnection } from '../test-utils/connectionFixtures.js'
 import { setupWrite } from '../test-utils/dataStreamClient.js'
 import { HAPHTTPClient } from '../test-utils/HAPHTTPClient.js'
@@ -5001,16 +5003,27 @@ describe('Accessory', () => {
     })
   })
 
-  /* Publishes the accessory with a camera over a record that pairs a client as an admin, the record the accessory loads in place of a stored one, and
-   * connects that client and pair-verifies it, as a hub's connection to a paired camera stands.
+  /* Publishes the accessory with a camera over a record that pairs each client given with its permission, the record the accessory loads in place of a
+   * stored one, and connects each client and pair-verifies it, as a hub's connection to a paired camera stands. A bridge given holds the accessory bridged
+   * and publishes in its place, over the same record.
    */
-  async function pairedCameraClient(camera: CameraController, clientUsername: string): Promise<HAPHTTPClient> {
-    const clientKeyPair = tweetnacl.sign.keyPair()
-    const clientInfo = {
-      privateKey: Buffer.from(clientKeyPair.secretKey),
-      publicKey: Buffer.from(clientKeyPair.publicKey),
-      username: clientUsername,
-    }
+  async function pairedCameraClients(
+    camera: CameraController,
+    pairings: readonly { permission: PermissionTypes, username: string }[],
+    bridge?: Bridge,
+  ): Promise<HAPHTTPClient[]> {
+    const clients = pairings.map(({ permission, username }) => {
+      const keyPair = tweetnacl.sign.keyPair()
+
+      return {
+        info: {
+          privateKey: Buffer.from(keyPair.secretKey),
+          publicKey: Buffer.from(keyPair.publicKey),
+          username,
+        },
+        permission,
+      }
+    })
     const paired = AccessoryInfo.create(serverUsername)
 
     // @ts-expect-error: private access
@@ -5019,31 +5032,151 @@ describe('Accessory', () => {
     paired.category = Categories.IP_CAMERA
     paired.pincode = '031-45-154'
     paired.save = saveMock
-    paired.addPairedClient(clientUsername, clientInfo.publicKey, PermissionTypes.ADMIN)
+    for (const { info, permission } of clients) {
+      paired.addPairedClient(info.username, info.publicKey, permission)
+    }
     vi.spyOn(AccessoryInfo, 'load').mockReturnValue(paired)
     accessory.configureController(camera)
+    bridge?.addBridgedAccessory(accessory)
 
-    const listening: Promise<[port: number, hostname: string]> = awaitEventOnce(accessory, AccessoryEventTypes.LISTENING)
+    const published = bridge ?? accessory
+    const listening: Promise<[port: number, hostname: string]> = awaitEventOnce(published, AccessoryEventTypes.LISTENING)
 
-    await accessory.publish({
+    await published.publish({
       advertiser: MDNSAdvertiser.BONJOUR,
-      category: Categories.IP_CAMERA,
+      category: bridge ? Categories.BRIDGE : Categories.IP_CAMERA,
       pincode: paired.pincode,
       port: 0,
       username: serverUsername,
     })
 
     const [port] = await listening
-    const client = new HAPHTTPClient('127.0.0.1', port)
 
-    await client.connect()
-    client.enableEncryption(await new PairVerifyClient(client).sendPairVerify({
-      publicKey: Buffer.from(paired.signPk),
-      username: serverUsername,
-    }, clientInfo))
+    return Promise.all(clients.map(async ({ info }) => {
+      const client = new HAPHTTPClient('127.0.0.1', port)
+
+      await client.connect()
+      client.enableEncryption(await new PairVerifyClient(client).sendPairVerify({
+        publicKey: Buffer.from(paired.signPk),
+        username: serverUsername,
+      }, info))
+
+      return client
+    }))
+  }
+
+  // Publishes the accessory with a camera over a record that pairs one client as an admin, and connects that client and pair-verifies it.
+  async function pairedCameraClient(camera: CameraController, clientUsername: string): Promise<HAPHTTPClient> {
+    const [client] = await pairedCameraClients(camera, [
+      { permission: PermissionTypes.ADMIN, username: clientUsername },
+    ])
 
     return client
   }
+
+  describe('the attribute database over paired connections', () => {
+    const adminUsername = 'CA:FE:00:00:00:07'
+    const userUsername = 'CA:FE:00:00:00:08'
+
+    it.each(['alone', 'bridged'] as const)('answers the publishing point, the client certificate and Target Control List in /accessories to an admin pairing '
+      + 'alone, a user pairing\'s fetch answered empty without their read handlers inside five seconds of another fetch and past them, and refuses a user '
+      + 'pairing\'s read of them, the camera %s', async (topology) => {
+      // A bridged camera is served by its bridge, whose pairing record decides who reads and whose clock times the stored values.
+      const bridge = (topology === 'bridged')
+        ? new Bridge('Test Bridge', uuid.generate('HAP-NODEJS-TEST-PAIRED-BRIDGE'))
+        : undefined
+      const published = bridge ?? accessory
+
+      if (bridge) {
+        onTestFinished(async () => {
+          await bridge.unpublish()
+          await bridge.destroy()
+        })
+      }
+
+      const day = 24 * 60 * 60 * 1000
+      const authority = new CertificateAuthority()
+      const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' })
+
+      // The record a hub's provisioning left the camera, which its read handlers answer the publishing point and the certificate from.
+      await RecordingProvisioning.save(serverUsername, accessory.UUID, {
+        cameraKey: {
+          key: Buffer.alloc(32, 0x5A),
+          keyNumber: 7n,
+        },
+        clipMark: 9n,
+        credential: {
+          ca: authority.certificate,
+          certificate: authority.issue(publicKey, new Date(Date.now() - day), new Date(Date.now() + 60 * day)),
+          privateKey,
+        },
+        publishingPoint: {
+          serverCACertificates: [
+            {
+              certificate: Buffer.from('3082a1', 'hex'),
+            },
+          ],
+          url: 'https://ingest.example/v1/token/',
+        },
+        sequenceMark: 5n,
+      })
+
+      // Target Control List is read by an admin alone and holds its value, which is why the stored values a fetch inside five seconds is served carry it.
+      const targetList = accessory.addService(Service.TargetControlManagement).getCharacteristic(Characteristic.TargetControlList)
+
+      targetList.updateValue('AQEB')
+
+      const [admin, user] = await pairedCameraClients(new CameraController(bufferCamera().options), [
+        { permission: PermissionTypes.ADMIN, username: adminUsername },
+        { permission: PermissionTypes.USER, username: userUsername },
+      ], bridge)
+      const point = accessory.getService(Service.CameraBufferManagement)!.getCharacteristic(Characteristic.CameraRecordingPublishingPoint)
+      const certificate = accessory.getService(Service.CameraClientCertificateManagement)!.getCharacteristic(Characteristic.CameraClientCertificate)
+      const handlerReads = [
+        vi.spyOn(point, 'handleGetRequest'),
+        vi.spyOn(certificate, 'handleGetRequest'),
+        vi.spyOn(targetList, 'handleGetRequest'),
+      ]
+      const ids = [point, certificate, targetList].map(({ iid }) => ({ aid: accessory.aid!, iid: iid! }))
+      const fetched = async (client: HAPHTTPClient): Promise<unknown[]> => {
+        const { accessories } = await client.sendAccessoriesRequest()
+        const characteristics = accessories.find(({ aid }) => aid === accessory.aid)!.services.flatMap(({ characteristics }) => characteristics)
+
+        return ids.map(({ iid }) => characteristics.find(characteristic => characteristic.iid === iid)!.value)
+      }
+
+      // The admin's fetch contacts the read handlers, and the user's fetch inside five seconds of it is served the stored values.
+      const adminFirst = await fetched(admin)
+      const userInside = await fetched(user)
+
+      // Five seconds on, as the accessory reads them, the user's fetch would contact the read handlers, and the admin's fetch inside five seconds of it is
+      // served the stored values, a transient characteristic's being its default and Target Control List's its value.
+      // @ts-expect-error: private access
+      published.lastAccessoriesRequest -= 5001
+
+      const userPast = await fetched(user)
+      const adminInside = await fetched(admin)
+
+      expect(adminFirst.every(value => (typeof value === 'string') && (value.length > 0))).toBe(true)
+      expect(adminFirst[2]).toBe('AQEB')
+      for (const values of [userInside, userPast]) {
+        expect(values).toEqual(['', '', ''])
+      }
+      expect(adminInside).toEqual(['', '', 'AQEB'])
+      expect(handlerReads.map(read => read.mock.calls.length)).toEqual([1, 1, 1])
+
+      const userRead = await user.sendCharacteristicRead(ids)
+      const adminRead = await admin.sendCharacteristicRead(ids)
+
+      expect(userRead.body.characteristics.map(({ status }) => status)).toEqual(ids.map(() => HAPStatus.INSUFFICIENT_PRIVILEGES))
+      // A read answers its characteristics in the order their reads settle, which is why each is looked for whatever its place.
+      expect(adminRead.body.characteristics).toHaveLength(ids.length)
+      expect(adminRead.body.characteristics).toEqual(expect.arrayContaining(ids.map(({ aid, iid }, index) => ({ aid, iid, value: adminFirst[index] }))))
+
+      admin.destroy()
+      user.destroy()
+    })
+  })
 
   describe('a snapshot over a paired connection', () => {
     const clientUsername = 'CA:FE:00:00:00:05'

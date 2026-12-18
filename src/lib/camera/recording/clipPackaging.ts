@@ -234,18 +234,23 @@ export function codecsOf(entries: Iterable<Mp4SampleEntry | undefined>): string 
  * handed, its media playlist's path after it, and a clip with sound names its audio track on a media line before them, in the audio group every stream
  * line names. A stream line's bit rates are its video track's with the sound's added, as RFC 8216 sums them for a variant that names an audio group, each
  * track's figures the ones its tier or its sound states, known before any byte is sent. Its codecs are its video track's, the first line naming the sound's
- * after them. An attribute whose value is absent is left out, and `CODECS` wherever a codec it would name is absent.
- * @param options - The clip's tracks, its key and its start.
+ * after them. An attribute whose value is absent is left out, and `CODECS` wherever a codec it would name is absent. A clip of a camera of more than one
+ * video sensor names the sensor it was taken from on a line of its own directly after the date line, its UUID in capitals, because the Home app on iOS 27.3
+ * shows "No Recording" for such a camera's clip that names none. A camera of one sensor names none, and its clip plays without the line.
+ * @param options - The clip's tracks, its key, its start and its sensor.
  * @param options.audio - The clip's audio track, absent for a clip without sound.
  * @param options.keyAttributes - The key's attributes, which the session key line after `#EXT-X-INDEPENDENT-SEGMENTS` carries.
  * @param options.sealedStart - The clip's start sealed under its content key, which the date line after the session key line carries.
+ * @param options.sensorUUID - The UUID of the video sensor the clip was taken from, which the line after the date line names, absent for a clip of a
+ * camera of one sensor.
  * @param options.video - The clip's video tracks, in the order their stream lines are written.
  * @returns The playlist, every line ending in a newline.
  */
-export function multivariantPlaylist({ audio, keyAttributes, sealedStart, video }: {
+export function multivariantPlaylist({ audio, keyAttributes, sealedStart, sensorUUID, video }: {
   audio?: PlaylistAudioTrack
   keyAttributes: string
   sealedStart: string
+  sensorUUID?: string
   video: readonly PlaylistVideoTrack[]
 }): string {
   return lines([
@@ -254,6 +259,9 @@ export function multivariantPlaylist({ audio, keyAttributes, sealedStart, video 
     '#EXT-X-INDEPENDENT-SEGMENTS',
     `#EXT-X-SESSION-KEY:${keyAttributes}`,
     `#EXT-X-SESSION-DATA:DATA-ID="com.apple.encrypted-datetime.timestamp",VALUE="${sealedStart}"`,
+    ...(sensorUUID === undefined
+      ? []
+      : [`#EXT-X-SESSION-DATA:DATA-ID="com.apple.homekit.sensor-id",VALUE="${sensorUUID.toUpperCase()}"`]),
     '',
     ...(audio === undefined
       ? []

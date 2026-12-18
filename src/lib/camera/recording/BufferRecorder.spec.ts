@@ -26,6 +26,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   bufferCamera,
   disposedOf,
+  endedOf,
   endsOf,
   FIRST_VIDEO_SENSOR,
   FRAME_TICKS,
@@ -34,6 +35,7 @@ import {
   keptRunning,
   pendingStart,
   recordingUses,
+  SECOND_VIDEO_SENSOR,
   SOUND_TICKS,
   streamsOf,
   UNREAD_SOUND,
@@ -307,6 +309,11 @@ const REFUSED = {
   admitted: false,
   reason: HDSProtocolSpecificErrorReason.BUSY,
 }
+
+// The octets of a picture that a recording's queue fills with quickly while each tier's buffer stays under its own ceiling: a second of a tier's pictures
+// makes a 9 MB segment of the recording or fragment of a level, under the segment cap, and what a buffer holds at most, its prebuffer and a segment in
+// progress, stands under the 27.5 MB a buffer at a prebuffer of a second holds.
+const HEAVY = 300000
 
 // The error a call throws, or undefined for a call that returns.
 function thrownBy(call: () => unknown): unknown {
@@ -1009,7 +1016,7 @@ describe('bufferRecorder', () => {
         message: { status: HDSProtocolSpecificErrorReason.BUSY },
       })
       // @ts-expect-error: private access
-      expect(camera.recordingManagement!.recordingStream).toBeUndefined()
+      expect(camera.recordingManagement!.recordingStreams.size).toBe(0)
       expect(client.events(Protocols.DATA_SEND, Topics.DATA)).toEqual([])
       expect(alerts.map(({ kind }) => kind)).toEqual(problems)
       expect([starts, ends]).toEqual([[], []])
@@ -4126,10 +4133,10 @@ describe('bufferRecorder', () => {
       return client.events(Protocols.DATA_SEND, Topics.CLOSE).map(({ reason }) => reason as HDSProtocolSpecificErrorReason)
     }
 
-    // The recording management's stream, absent once none stands.
+    // The recording management's stream of the recorded sensor, absent once none stands.
     function recordingStreamOf({ camera }: Rig): unknown {
       // @ts-expect-error: private access
-      return camera.recordingManagement?.recordingStream
+      return camera.recordingManagement?.recordingStreams.get(SENSOR_UUID)
     }
 
     // Writes a stream's initialization segment and a keyframe a decoder can read.
@@ -4798,7 +4805,7 @@ describe('bufferRecorder', () => {
         opened.ends.map(({ outcome }) => outcome),
         endsOf(opened.delegate),
         // @ts-expect-error: private access
-        management.recordingStream,
+        management.recordingStreams.get(SENSOR_UUID),
         dataOf(opened.client),
         closesOf(opened.client),
       ]).toEqual([
@@ -7099,11 +7106,6 @@ describe('bufferRecorder', () => {
       ])
     })
 
-    // The octets of a picture that a recording's queue fills with quickly while each tier's buffer stays under its own ceiling: a second of a tier's
-    // pictures makes a 9 MB segment of the recording or fragment of a level, under the segment cap, and what a buffer holds at most, its prebuffer and a
-    // segment in progress, stands under the 27.5 MB a buffer at a prebuffer of a second holds.
-    const HEAVY = 300000
-
     // A camera recording its tiers 1 and 2 buffered at a prebuffer of a second, each ready on a second and a half of its heavy pictures, its tiers sharing
     // their keyframes, once a second.
     function heavyRig(): Rig {
@@ -7218,6 +7220,471 @@ describe('bufferRecorder', () => {
       }
 
       expect([passed > SERVED_RECORDINGS_CEILING, made.ends]).toEqual([true, []])
+    })
+  })
+
+  describe('a camera that records two sensors', () => {
+    const SECOND_UUID = SECOND_VIDEO_SENSOR.uuid.toLowerCase()
+
+    // The camera's two recorded sensors' recorders, its streaming delegate, the recording events told and the problems heard, and its recording
+    // management's data stream.
+    interface TwoSensors {
+      readonly alerts: CameraProblem[]
+      readonly camera: CameraController
+      readonly delegate: ScriptedTierDelegate
+      readonly ends: CameraRecordingEnd[]
+      readonly recorders: readonly BufferRecorder[]
+      readonly starts: CameraRecordingStart[]
+      allow: (allowed: boolean) => void
+    }
+
+    // The stream of the tier 1 of the sensor given that the delegate's latest start was handed.
+    function streamOf(delegate: ScriptedTierDelegate, sensorUUID: string): TierStream {
+      return streamsOf(delegate, 1).findLast(({ tier }) => tier.sensorUUID === sensorUUID)!
+    }
+
+    /* The fixture's two-sensor camera recording the tier 1 of each of its sensors buffered at a prebuffer of a second, or on demand where the row says,
+     * every other tier viewed alone, its recording allowed, configured and handed a published context of an accessory of its own, with the shouldRecord
+     * and the tiers' keepRunning given, and each buffered tier's buffer ready unless the row names a sensor whose buffer it leaves empty.
+     */
+    function twoSensors({ empty, kept = false, onDemand = false, shouldRecord }: {
+      empty?: string
+      kept?: boolean
+      onDemand?: boolean
+      shouldRecord?: CameraBufferRecordingOptions['shouldRecord']
+    } = {}): TwoSensors {
+      const { delegate, options } = bufferCamera({ prebuffer: 1000, shouldRecord })
+
+      for (const sensor of options.cameraCapabilities.videoSensors) {
+        sensor.tiers = recordingUses([1], onDemand
+          ? [1]
+          : []).map(tier => keptRunning(tier, kept && (tier.id === 1)))
+      }
+
+      const camera = new CameraController(options)
+      const accessoryUUID = uuid.generate(`two sensors spec camera ${cameras.length}`)
+      const { problems: alerts } = problemsOf(accessoryUUID)
+      const starts: CameraRecordingStart[] = []
+      const ends: CameraRecordingEnd[] = []
+
+      cameras.push(camera)
+      camera.constructServices()
+      camera.configureServices()
+      handPublishedContext(camera, undefined, accessoryUUID)
+      camera.on('recording-started', start => starts.push(start))
+      camera.on('recording-ended', end => ends.push(end))
+
+      const management = camera.recordingManagement!
+      const allow = (allowed: boolean): void => {
+        management.recordingManagementService.getCharacteristic(Characteristic.Active).updateValue(allowed
+          ? Characteristic.Active.ACTIVE
+          : Characteristic.Active.INACTIVE)
+      }
+
+      allow(true)
+
+      for (const sensorUUID of [SENSOR_UUID, SECOND_UUID].filter(sensorUUID => !onDemand && (sensorUUID !== empty))) {
+        const stream = streamOf(delegate, sensorUUID)
+
+        initialize(stream)
+        frames(stream, 0, 45)
+      }
+
+      // @ts-expect-error: private access
+      const recorders: BufferRecorder[] = [SENSOR_UUID, SECOND_UUID].map(sensorUUID => camera.bufferRecorders.get(sensorUUID))
+
+      return {
+        alerts,
+        allow,
+        camera,
+        delegate,
+        ends,
+        recorders,
+        starts,
+      }
+    }
+
+    // Opens a hub's recording of the stream given on a data stream connection, naming the sensor given by its 16 bytes.
+    function openNamed(client: DataStreamClient, streamId: number, sensorUUID: string): number {
+      return client.request(Protocols.DATA_SEND, Topics.OPEN, {
+        metadata: {
+          sensorUUID: uuid.write(sensorUUID),
+        },
+        reason: 'motion',
+        streamId,
+        target: 'controller',
+        type: 'ipcamera.recording',
+      })
+    }
+
+    // Each recording event's sensor and stream, in the stream's order.
+    function bySensor(events: readonly (CameraRecordingStart | CameraRecordingEnd)[]): [string, number][] {
+      return events.map(({ sensorUUID, streamId }): [string, number] => [sensorUUID, streamId]).sort(([, left], [, right]) => left - right)
+    }
+
+    it.each([
+      [
+        'recording turned off',
+        ({ allow }: TwoSensors): void => allow(false),
+      ],
+      [
+        'HomeKit Camera Active turned off',
+        ({ camera }: TwoSensors): void => {
+          camera.recordingManagement!.operatingModeService.updateCharacteristic(Characteristic.HomeKitCameraActive, false)
+        },
+      ],
+      [
+        'its source stated away',
+        ({ camera }: TwoSensors): void => camera.updateSourceState('away'),
+      ],
+      [
+        'its accessory unpublished',
+        ({ camera }: TwoSensors): void => camera.handleAccessoryContext({
+          accessoryInformation: new Service.AccessoryInformation() as AccessoryInformation,
+          accessoryUUID: uuid.generate('two sensors unpublished'),
+          published: false,
+          username: undefined,
+        }),
+      ],
+      [
+        'a factory reset',
+        ({ camera }: TwoSensors): void => camera.handleFactoryReset(),
+      ],
+      [
+        'its removal',
+        ({ camera }: TwoSensors): void => camera.handleControllerRemoved(),
+      ],
+    ])('ends each sensor\'s open recording as cancelled, with a recording-ended of its own, at %s', async (_name, end) => {
+      const made = twoSensors()
+      const client = await DataStreamClient.connect(made.camera.recordingManagement!.dataStreamManagement)
+
+      openNamed(client, 2, SECOND_UUID)
+      openNamed(client, 1, SENSOR_UUID)
+      await settle()
+
+      expect(bySensor(made.starts)).toEqual([
+        [SENSOR_UUID, 1],
+        [SECOND_UUID, 2],
+      ])
+
+      end(made)
+      await settle()
+
+      expect(bySensor(made.ends)).toEqual([
+        [SENSOR_UUID, 1],
+        [SECOND_UUID, 2],
+      ])
+      expect(made.ends.map(({ outcome }) => outcome)).toEqual(['cancelled', 'cancelled'])
+    })
+
+    it('ends each sensor\'s open recording on a connection at that connection\'s close, and a recording on another connection goes on', async () => {
+      const made = twoSensors()
+      const hubs = [
+        await DataStreamClient.connect(made.camera.recordingManagement!.dataStreamManagement),
+        await DataStreamClient.connect(made.camera.recordingManagement!.dataStreamManagement),
+      ]
+
+      openNamed(hubs[0], 1, SENSOR_UUID)
+      openNamed(hubs[1], 1, SECOND_UUID)
+      await settle()
+      hubs[0].closeSocket()
+      await settle()
+
+      expect(bySensor(made.ends)).toEqual([
+        [SENSOR_UUID, 1],
+      ])
+
+      hubs[1].closeSocket()
+      await settle()
+
+      expect(made.ends.map(({ sensorUUID }) => sensorUUID)).toEqual([SENSOR_UUID, SECOND_UUID])
+    })
+
+    it('leaves the second sensor\'s recording open where a listener of the first one\'s end turns recording on again as recording is turned off', async () => {
+      const made = twoSensors()
+      const client = await DataStreamClient.connect(made.camera.recordingManagement!.dataStreamManagement)
+
+      openNamed(client, 1, SENSOR_UUID)
+      openNamed(client, 2, SECOND_UUID)
+      await settle()
+      made.camera.once('recording-ended', () => made.allow(true))
+      made.allow(false)
+      await settle()
+
+      expect([
+        bySensor(made.ends),
+        made.camera.recordingManagement!.recordingManagementService.getCharacteristic(Characteristic.Active).value,
+      ]).toEqual([
+        [
+          [SENSOR_UUID, 1],
+        ],
+        Characteristic.Active.ACTIVE,
+      ])
+    })
+
+    it('asks the camera\'s one shouldRecord at each sensor\'s open with that sensor\'s start, reports its wrong answer once for the configuration, and ends '
+      + 'each recording one signal it answered for both opens', async () => {
+      const controller = new AbortController()
+      const answers: unknown[] = [
+        'yes',
+        'yes',
+        controller.signal,
+        controller.signal,
+      ]
+      const shouldRecord = vi.fn<NonNullable<CameraBufferRecordingOptions['shouldRecord']>>(() => answers.shift() as boolean)
+      const made = twoSensors({ shouldRecord })
+      const hubs = [
+        await DataStreamClient.connect(made.camera.recordingManagement!.dataStreamManagement),
+        await DataStreamClient.connect(made.camera.recordingManagement!.dataStreamManagement),
+      ]
+
+      openNamed(hubs[0], 1, SENSOR_UUID)
+      openNamed(hubs[0], 2, SECOND_UUID)
+      await settle()
+      hubs[0].closeSocket()
+      await settle()
+      openNamed(hubs[1], 3, SENSOR_UUID)
+      openNamed(hubs[1], 4, SECOND_UUID)
+      await settle()
+      controller.abort()
+      await settle()
+
+      expect([
+        shouldRecord.mock.calls.map(([{ sensorUUID, streamId, tierIds }]) => [sensorUUID, streamId, tierIds]),
+        made.alerts.filter(({ kind }) => kind === 'plugin-failure').map(({ sentence }) => sentence),
+        made.ends.slice(2).map(({ outcome, sensorUUID }) => [outcome, sensorUUID]),
+      ]).toEqual([
+        [
+          [
+            SENSOR_UUID,
+            1,
+            [1],
+          ],
+          [
+            SECOND_UUID,
+            2,
+            [1],
+          ],
+          [
+            SENSOR_UUID,
+            3,
+            [1],
+          ],
+          [
+            SECOND_UUID,
+            4,
+            [1],
+          ],
+        ],
+        [
+          `The shouldRecord function answered a recording of the video tier 1 of the video sensor "${SENSOR_UUID}" with something other than true, false or `
+          + 'an AbortSignal, and HAP-NodeJS records it.',
+        ],
+        [
+          ['aborted', SENSOR_UUID],
+          ['aborted', SECOND_UUID],
+        ],
+      ])
+    })
+
+    it('holds one keeper of each sensor\'s recorded tier marked keepRunning, one demand each, and names the sensor whose buffer is not ready in the '
+      + 'problem of an open it declines', async () => {
+      const made = twoSensors({ empty: SECOND_UUID, kept: true })
+      const client = await DataStreamClient.connect(made.camera.recordingManagement!.dataStreamManagement)
+
+      openNamed(client, 1, SECOND_UUID)
+      await settle()
+
+      expect([
+        streamsOf(made.delegate, 1).map(({ tier }) => tier.sensorUUID),
+        made.alerts.filter(({ kind }) => kind === 'recording-declined').map(problem => ('sensorUUID' in problem) && problem.sensorUUID),
+        made.recorders.length,
+      ]).toEqual([
+        [SENSOR_UUID, SECOND_UUID],
+        [SECOND_UUID],
+        2,
+      ])
+    })
+
+    it('releases at Motion Detected\'s fall the tier on demand of each sensor whose own recording is not open, and keeps that of a sensor whose recording '
+      + 'is open', async () => {
+      vi.useFakeTimers({
+        toFake: ['setTimeout', 'clearTimeout', 'performance'],
+      })
+      fakeTimeoutSignals()
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+      const made = twoSensors({ onDemand: true })
+      const client = await DataStreamClient.connect(made.camera.recordingManagement!.dataStreamManagement)
+      const readings: string[][] = []
+      // The sensors whose tier on demand the camera has released, in the order it released them.
+      const note = (): void => {
+        readings.push(endedOf(made.delegate).map(({ tier }) => tier.sensorUUID))
+      }
+
+      made.camera.updateMotionDetected(true)
+      openNamed(client, 1, SENSOR_UUID)
+      openNamed(client, 2, SECOND_UUID)
+      await settle()
+      client.event(Protocols.DATA_SEND, Topics.CLOSE, { reason: HDSProtocolSpecificErrorReason.NORMAL, streamId: 2 })
+      await settle()
+      note()
+      made.camera.updateMotionDetected(false)
+      await settle()
+      note()
+      made.camera.updateMotionDetected(true)
+      client.event(Protocols.DATA_SEND, Topics.CLOSE, { reason: HDSProtocolSpecificErrorReason.NORMAL, streamId: 1 })
+      await settle()
+      note()
+      made.camera.updateMotionDetected(false)
+      await settle()
+      note()
+
+      expect([
+        streamsOf(made.delegate, 1).map(({ tier }) => tier.sensorUUID),
+        readings,
+      ]).toEqual([
+        [SENSOR_UUID, SECOND_UUID],
+        [
+          [],
+          [SECOND_UUID],
+          [SECOND_UUID],
+          [SECOND_UUID, SENSOR_UUID],
+        ],
+      ])
+    })
+
+    it('ends the sound of each sensor\'s open recording when Recording Audio Active turns off, the segments sent before keeping theirs', async () => {
+      const made = twoSensors()
+      const streams = [SENSOR_UUID, SECOND_UUID].map(sensorUUID => streamOf(made.delegate, sensorUUID))
+
+      recordingAudioActive(made).updateValue(true)
+
+      const readings = made.recorders.map((recorder, index) => read(recorder.handleRecordingStreamRequest(index + 1)))
+
+      for (const stream of streams) {
+        frames(stream, 45, 165)
+      }
+
+      await settle()
+      recordingAudioActive(made).updateValue(false)
+      await settle()
+
+      for (const stream of streams) {
+        frames(stream, 165, 465)
+      }
+
+      await settle()
+
+      // The setting turns off while each recording's second segment is in progress.
+      expect(readings.map(reading => segmentsOf(reading).map(({ audio, video }) => [video.length, audio.length]))).toEqual([
+        [
+          [120, 200],
+          [120, 0],
+          [120, 0],
+        ],
+        [
+          [120, 200],
+          [120, 0],
+          [120, 0],
+        ],
+      ])
+    })
+
+    it('ends at a long gap on one sensor\'s stream that sensor\'s recording alone, as a gap, and the other sensor\'s recording runs on', async () => {
+      vi.useFakeTimers({
+        toFake: ['setTimeout', 'clearTimeout', 'performance'],
+      })
+
+      const made = twoSensors()
+      const [first, second] = [SENSOR_UUID, SECOND_UUID].map(sensorUUID => streamOf(made.delegate, sensorUUID))
+      const readings = made.recorders.map((recorder, index) => read(recorder.handleRecordingStreamRequest(index + 1)))
+
+      frames(second, 45, 165)
+
+      // The first sensor's stream runs on, a second of its pictures at a time, while the second's stands quiet past the long gap.
+      for (let from = 45; from < 405; from += 30) {
+        frames(first, from, from + 30)
+        await vi.advanceTimersByTimeAsync(1000)
+      }
+
+      expect([
+        made.ends.map(({ outcome, sensorUUID }) => [outcome, sensorUUID]),
+        readings.map(({ done }) => done),
+        readings.map(reading => segmentsOf(reading).length),
+      ]).toEqual([
+        [
+          ['gap', SECOND_UUID],
+        ],
+        [false, true],
+        [3, 2],
+      ])
+    })
+
+    it('ends at a new initialization segment on one sensor\'s stream whose picture description differs that sensor\'s recording alone, as failed, and '
+      + 'the other sensor\'s recording runs on', async () => {
+      const made = twoSensors()
+      const [first, second] = [SENSOR_UUID, SECOND_UUID].map(sensorUUID => streamOf(made.delegate, sensorUUID))
+      const readings = made.recorders.map((recorder, index) => read(recorder.handleRecordingStreamRequest(index + 1)))
+
+      frames(first, 45, 165)
+      frames(second, 45, 165)
+      await settle()
+      second.write(tierStreamInitialization({
+        parameterSets: TIER_STREAM_PARAMETER_SETS.slice(1),
+      }))
+      frames(first, 165, 345)
+      await settle()
+
+      expect([
+        made.ends.map(({ outcome, sensorUUID }) => [outcome, sensorUUID]),
+        readings.map(({ done }) => done),
+        readings.map(reading => segmentsOf(reading).length),
+      ]).toEqual([
+        [
+          ['failed', SECOND_UUID],
+        ],
+        [false, true],
+        [2, 2],
+      ])
+    })
+
+    it('ends the recording of one sensor whose queue passes the camera\'s limit on recorded video while no loop reads it, as failed, and the other '
+      + 'sensor\'s recording runs on, its loop reading each packet as more than that limit passes through its own queue', async () => {
+      const made = twoSensors()
+      const streams = [SENSOR_UUID, SECOND_UUID].map(sensorUUID => streamOf(made.delegate, sensorUUID))
+      const [looped, unread] = made.recorders.map((recorder, index) => recorder.handleRecordingStreamRequest(index + 1))
+      let passed = 0
+
+      void (async () => {
+        for await (const { data } of looped) {
+          passed += data.length
+        }
+      })()
+
+      for (let from = 45; from < 600; from += 30) {
+        for (const stream of streams) {
+          frames(stream, from, from + 30, { octets: HEAVY })
+        }
+
+        await settle()
+      }
+
+      const backlog = read(unread)
+
+      await settle()
+
+      expect([
+        passed > SERVED_RECORDINGS_CEILING,
+        made.ends.map(({ outcome, sensorUUID }) => [outcome, sensorUUID]),
+        backlog.done,
+      ]).toEqual([
+        true,
+        [
+          ['failed', SECOND_UUID],
+        ],
+        true,
+      ])
     })
   })
 })

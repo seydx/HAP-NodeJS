@@ -11,18 +11,33 @@
 <li><a href="" aria-current="page">HAPFileStorage</a></li></ul>
 <h1>Class HAPFileStorage</h1></div>
 <section class="tsd-panel tsd-comment">
-<div class="tsd-comment tsd-typography"><p>Minimal synchronous file storage, a drop-in replacement for the subset of <code>node-persist@0.0.12</code>
-which HAP-NodeJS used: <code>initSync</code>, <code>getItem</code>, <code>setItemSync</code> and <code>removeItemSync</code>.</p>
+<div class="tsd-comment tsd-typography"><p>Minimal file storage, a drop-in replacement for the subset of <code>node-persist@0.0.12</code> which HAP-NodeJS used: <code>initSync</code>, <code>getItem</code>, <code>setItemSync</code> and
+<code>removeItemSync</code>, beside the background methods <code>setItem</code>, <code>removeItem</code>, <code>idle</code> and <code>settled</code>.</p>
 <p>The on-disk layout is kept byte-for-byte compatible with node-persist 0.0.12:
 one file per key inside the storage directory, named after the raw key (no hashing or escaping),
 containing the bare <code>JSON.stringify</code> representation of the value. Values are read once
-at <a href="#initsync" class="tsd-kind-method">initSync</a> and served from memory afterwards.</p>
+at <a href="#initsync" class="tsd-kind-method">initSync</a> and served from memory afterwards, each read a fresh copy of what the store holds.</p>
 <p>Keys must therefore be plain filenames: one which names a subdirectory, escapes the storage directory
 or starts with a dot is rejected rather than written somewhere it could never be read back from.</p>
+<p>A save through <a href="#setitem" class="tsd-kind-method">setItem</a> or <a href="#removeitem" class="tsd-kind-method">removeItem</a> changes memory at once and returns without touching the disk on the calling thread. One
+background writer puts each record on disk, one write at a time for the whole store and the records in the order their wanted states first arose,
+through a new temporary file readable by its owner alone, its bytes synced before it is renamed over the record's file and the directory synced after.
+A burst of saves to one record is written once, and a state the disk already holds is not written at all. The promise a save answers settles once the
+disk holds that state or a later one of the same record, and rejects where the write that would have covered it failed. Every promise the store hands
+out is marked handled, which means a save nobody waits on never ends the process. A failed write is warned of once for its record until a write of it
+succeeds, and is tried again at the record's next save. The process's exit writes, synchronously, every record whose state is not yet on disk.</p>
 <p>Writes are atomic, which node-persist's were not: see <a href="#setitemsync" class="tsd-kind-method">setItemSync</a>.</p>
-</div></section><aside class="tsd-sources">
+<p>The library keeps its records in one of these, which <a href="HAPStorage.html#storage-2" class="tsd-kind-method">HAPStorage.storage</a> answers, unless the application gave it a store of its own through
+<a href="HAPStorage.html#setstore" class="tsd-kind-method">HAPStorage.setStore</a>.</p>
+</div></section>
+<section class="tsd-panel tsd-hierarchy" data-refl="4720">
+<h4>Hierarchy</h4>
+<ul class="tsd-hierarchy">
+<li class="tsd-hierarchy-item"><span class="tsd-signature-type">RecordStore</span>
+<ul class="tsd-hierarchy">
+<li class="tsd-hierarchy-item"><span class="tsd-hierarchy-target">HAPFileStorage</span></li></ul></li></ul></section><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/HAPFileStorage.ts#L83">lib/model/HAPFileStorage.ts:83</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/HAPFileStorage.ts#L107">lib/model/HAPFileStorage.ts:107</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -35,9 +50,13 @@ or starts with a dot is rejected rather than written somewhere it could never be
 <section class="tsd-index-section">
 <h3 class="tsd-index-heading tsd-anchor-link" id="methods">Methods<a href="#methods" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-index-list"><a href="#getitem" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>get<wbr/>Item</span></a>
+<a href="#idle" class="tsd-index-link tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>idle</span></a>
 <a href="#initsync" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>init<wbr/>Sync</span></a>
+<a href="#removeitem" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>remove<wbr/>Item</span></a>
 <a href="#removeitemsync" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>remove<wbr/>Item<wbr/>Sync</span></a>
+<a href="#setitem" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>set<wbr/>Item</span></a>
 <a href="#setitemsync" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>set<wbr/>Item<wbr/>Sync</span></a>
+<a href="#settled" class="tsd-index-link tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>settled</span></a>
 </div></section></div></details></section></section>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Constructors"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="constructors-1">Constructors<a href="#constructors-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
@@ -49,8 +68,9 @@ or starts with a dot is rejected rather than written somewhere it could never be
 <div class="tsd-signature tsd-anchor-link" id="constructorhapfilestorage"><span class="tsd-signature-keyword">new</span> <span class="tsd-kind-constructor-signature">HAPFileStorage</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <a href="" class="tsd-signature-type tsd-kind-class">HAPFileStorage</a><a href="#constructorhapfilestorage" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <h4 class="tsd-returns-title">Returns <a href="" class="tsd-signature-type tsd-kind-class">HAPFileStorage</a></h4><aside class="tsd-sources">
+<p>Overrides RecordStore.constructor</p>
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/HAPFileStorage.ts#L95">lib/model/HAPFileStorage.ts:95</a></li></ul></aside></div></li></ul></section></section></details>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/HAPFileStorage.ts#L116">lib/model/HAPFileStorage.ts:116</a></li></ul></aside></div></li></ul></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
@@ -60,7 +80,7 @@ or starts with a dot is rejected rather than written somewhere it could never be
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="getitem-1"><span class="tsd-kind-call-signature">getItem</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">key</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-symbol">...</span><span class="tsd-kind-parameter">legacyCallback</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">never</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">any</span><a href="#getitem-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Returns the in-memory value for the given key.
+<div class="tsd-comment tsd-typography"><p>Returns a fresh copy of the value the store holds for the given key, read from memory.
 node-persist's legacy <code>getItem(key, callback)</code> form throws, like every other removed API.</p>
 <p>The value is whatever was stored, or read from the file, under this key. Name the type you expect with <code>T</code>
 and check it before relying on it; without <code>T</code> the value is typed as <code>any</code>, like node-persist did, so code
@@ -72,12 +92,13 @@ like <code>const info: MyInfo = storage.getItem(key)</code> keeps building.</p>
 <li><span><span class="tsd-kind-parameter">key</span>: <span class="tsd-signature-type">string</span></span></li>
 <li><span><span class="tsd-signature-symbol">...</span><span class="tsd-kind-parameter">legacyCallback</span>: <span class="tsd-signature-type">never</span><span class="tsd-signature-symbol">[]</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">any</span></h4><aside class="tsd-sources">
+<p>Overrides RecordStore.getItem</p>
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/HAPFileStorage.ts#L161">lib/model/HAPFileStorage.ts:161</a></li></ul></aside></div></li>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/HAPFileStorage.ts#L195">lib/model/HAPFileStorage.ts:195</a></li></ul></aside></div></li>
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="getitem-2"><span class="tsd-kind-call-signature">getItem</span><span class="tsd-signature-symbol">&lt;</span><a class="tsd-signature-type tsd-kind-type-parameter" href="#getitemt">T</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">key</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-symbol">...</span><span class="tsd-kind-parameter">legacyCallback</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">never</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a class="tsd-signature-type tsd-kind-type-parameter" href="#getitemt">T</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span><a href="#getitem-2" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Returns the in-memory value for the given key.
+<div class="tsd-comment tsd-typography"><p>Returns a fresh copy of the value the store holds for the given key, read from memory.
 node-persist's legacy <code>getItem(key, callback)</code> form throws, like every other removed API.</p>
 <p>The value is whatever was stored, or read from the file, under this key. Name the type you expect with <code>T</code>
 and check it before relying on it; without <code>T</code> the value is typed as <code>any</code>, like node-persist did, so code
@@ -93,8 +114,22 @@ like <code>const info: MyInfo = storage.getItem(key)</code> keeps building.</p>
 <li><span><span class="tsd-kind-parameter">key</span>: <span class="tsd-signature-type">string</span></span></li>
 <li><span><span class="tsd-signature-symbol">...</span><span class="tsd-kind-parameter">legacyCallback</span>: <span class="tsd-signature-type">never</span><span class="tsd-signature-symbol">[]</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <a class="tsd-signature-type tsd-kind-type-parameter" href="#getitemt">T</a> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span></h4><aside class="tsd-sources">
+<p>Overrides RecordStore.getItem</p>
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/HAPFileStorage.ts#L162">lib/model/HAPFileStorage.ts:162</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/HAPFileStorage.ts#L196">lib/model/HAPFileStorage.ts:196</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member tsd-is-inherited">
+<h3 class="tsd-anchor-link" id="idle"><span>idle</span><a href="#idle" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures tsd-is-inherited">
+<li class="tsd-is-inherited">
+<div class="tsd-signature tsd-anchor-link" id="idle-1"><span class="tsd-kind-call-signature">idle</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span><a href="#idle-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Settles once each record's state that is waiting to be saved at this call is saved, or its write has failed. It retries nothing and never rejects.
+It serves the library's destroy, and the suites, which await it before they remove a storage directory.</p>
+</div>
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span></h4><aside class="tsd-sources">
+<p>Inherited from RecordStore.idle</p>
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/RecordStore.ts#L128">lib/model/RecordStore.ts:128</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="initsync"><span>init<wbr/>Sync</span><a href="#initsync" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -107,32 +142,91 @@ like <code>const info: MyInfo = storage.getItem(key)</code> keeps building.</p>
 <li><span><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/HAPFileStorageInitOptions.html" class="tsd-signature-type tsd-kind-interface">HAPFileStorageInitOptions</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/HAPFileStorage.ts#L107">lib/model/HAPFileStorage.ts:107</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/HAPFileStorage.ts#L130">lib/model/HAPFileStorage.ts:130</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="removeitem"><span>remove<wbr/>Item</span><a href="#removeitem" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures">
+<li class="">
+<div class="tsd-signature tsd-anchor-link" id="removeitem-1"><span class="tsd-kind-call-signature">removeItem</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">key</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-symbol">...</span><span class="tsd-kind-parameter">legacyCallback</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">never</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span><a href="#removeitem-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Removes the value of the given key in the background. Memory drops it from this call on, and nothing touches the disk on the calling thread.
+node-persist's legacy <code>removeItem(key, callback)</code> form throws, like every other removed API, and so does a key which is not a plain filename.</p>
+</div>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">key</span>: <span class="tsd-signature-type">string</span></span></li>
+<li><span><span class="tsd-signature-symbol">...</span><span class="tsd-kind-parameter">legacyCallback</span>: <span class="tsd-signature-type">never</span><span class="tsd-signature-symbol">[]</span></span></li></ul></div>
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span></h4><p>A promise which settles once the disk holds no file for the key, or a later state of the same record, and rejects where the write that
+would have covered it failed. It is marked handled: a removal nobody waits on never ends the process.</p>
+<aside class="tsd-sources">
+<p>Overrides RecordStore.removeItem</p>
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/HAPFileStorage.ts#L226">lib/model/HAPFileStorage.ts:226</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="removeitemsync"><span>remove<wbr/>Item<wbr/>Sync</span><a href="#removeitemsync" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="removeitemsync-1"><span class="tsd-kind-call-signature">removeItemSync</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">key</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#removeitemsync-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Removes the file of this key and its in-memory value synchronously, and the removal is safe on disk at the return: the storage directory is synced
+after the file goes. It throws where a step fails, and the in-memory value is only dropped once the file is gone.</p>
+<p>A background write of the same key that is in flight is abandoned, its temporary file removed first, and a state of the key that is waiting for
+the background writer is taken as this call's own: every save of the key that waits settles once this removal returns. HAP-NodeJS itself calls
+neither this nor <a href="#setitemsync" class="tsd-kind-method">setItemSync</a>.</p>
+<p>A step of that background write already on Node's file threads, the removal of the key's file or the set-aside of a file that did not parse,
+cannot be stopped, and changes nothing of the state this removal leaves. Where this call throws, the file of the value memory keeps can be lost to
+that step a moment later, and is written again once that write ends; at the process's exit the flush writes it, which a step still on the file
+threads can still take.</p>
+</div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
 <ul class="tsd-parameter-list">
 <li><span><span class="tsd-kind-parameter">key</span>: <span class="tsd-signature-type">string</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/HAPFileStorage.ts#L223">lib/model/HAPFileStorage.ts:223</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/HAPFileStorage.ts#L284">lib/model/HAPFileStorage.ts:284</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="setitem"><span>set<wbr/>Item</span><a href="#setitem" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures">
+<li class="">
+<div class="tsd-signature tsd-anchor-link" id="setitem-1"><span class="tsd-kind-call-signature">setItem</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">key</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">value</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">any</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-symbol">...</span><span class="tsd-kind-parameter">legacyCallback</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">never</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span><a href="#setitem-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>Saves the given value in the background. Memory holds it from this call on, and nothing touches the disk on the calling thread. The value is
+serialized here, which leaves what is stored untouched by any later change to the caller's object.
+node-persist's legacy <code>setItem(key, value, callback)</code> form throws, like every other removed API, and so does a key which is not a plain filename.</p>
+</div>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">key</span>: <span class="tsd-signature-type">string</span></span></li>
+<li><span><span class="tsd-kind-parameter">value</span>: <span class="tsd-signature-type">any</span></span></li>
+<li><span><span class="tsd-signature-symbol">...</span><span class="tsd-kind-parameter">legacyCallback</span>: <span class="tsd-signature-type">never</span><span class="tsd-signature-symbol">[]</span></span></li></ul></div>
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span></h4><p>A promise which settles once the disk holds this state or a later one of the same record, and rejects where the write that would have
+covered it failed. It is marked handled: a save nobody waits on never ends the process.</p>
+<aside class="tsd-sources">
+<p>Overrides RecordStore.setItem</p>
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/HAPFileStorage.ts#L212">lib/model/HAPFileStorage.ts:212</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="setitemsync"><span>set<wbr/>Item<wbr/>Sync</span><a href="#setitemsync" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="setitemsync-1"><span class="tsd-kind-call-signature">setItemSync</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">key</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">value</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">any</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#setitemsync-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Persists the given value, replacing the file for this key atomically.</p>
-<p>The value is written to a temporary file which is then renamed over the target, so an interrupted write
-leaves the previous contents intact instead of a truncated file. This matters because a truncated
-<code>AccessoryInfo</code> file reads back as an accessory which lost its pairings.</p>
-<p>The in-memory value is only replaced once the new one reached the disk, so a failed write cannot leave
-an accessory which reads as paired now and unpaired after a restart.</p>
+<div class="tsd-comment tsd-typography"><p>Persists the given value synchronously, and the value is safe on disk at the return: it is written to a new temporary file readable by its owner
+alone, its bytes synced before the file is renamed over the target, and the storage directory synced after. An interrupted write or a power loss
+leaves the previous contents intact instead of a truncated file, which matters because a truncated <code>AccessoryInfo</code> file reads back as an accessory
+which lost its pairings.</p>
+<p>It throws where a step fails, and memory takes the new value only once it is on disk, which means a failed write never leaves an accessory that
+reads as paired while the process runs and unpaired after a restart.</p>
+<p>A background write of the same key that is in flight is abandoned, its temporary file removed first, and a state of the key that is waiting for
+the background writer is taken as this call's own: every save of the key that waits settles once this write returns. HAP-NodeJS itself calls
+neither this nor <a href="#removeitemsync" class="tsd-kind-method">removeItemSync</a>: its saves go through <a href="#setitem" class="tsd-kind-method">setItem</a> and <a href="#removeitem" class="tsd-kind-method">removeItem</a>, which wait for the drive off the calling thread.</p>
+<p>A step of that background write already on Node's file threads, the removal of the key's file or the set-aside of a file that did not parse,
+cannot be stopped: the value is safe on disk at the return, can be lost to that step a moment later, and is written again once that write ends,
+as is the value memory keeps where this call throws. A file being set aside at that moment may not be kept, as this call's value can be set aside
+under the same name. At the process's exit the flush writes such a key, which a step still on the file threads can still take.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -141,7 +235,25 @@ an accessory which reads as paired now and unpaired after a restart.</p>
 <li><span><span class="tsd-kind-parameter">value</span>: <span class="tsd-signature-type">any</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/HAPFileStorage.ts#L190">lib/model/HAPFileStorage.ts:190</a></li></ul></aside></div></li></ul></section></section></details></div>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/HAPFileStorage.ts#L252">lib/model/HAPFileStorage.ts:252</a></li></ul></aside></div></li></ul></section>
+<section class="tsd-panel tsd-member tsd-is-inherited">
+<h3 class="tsd-anchor-link" id="settled"><span>settled</span><a href="#settled" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<ul class="tsd-signatures tsd-is-inherited">
+<li class="tsd-is-inherited">
+<div class="tsd-signature tsd-anchor-link" id="settled-1"><span class="tsd-kind-call-signature">settled</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">key</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span><a href="#settled-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-description">
+<div class="tsd-comment tsd-typography"><p>The record's pending settlement: settled at once with nothing pending, and otherwise the write that covers the record's present state. Asked of a
+record whose last write failed, it wakes the writer for that record again and answers that write, which is how a caller's unchanged save tries a
+failed write again. It is marked handled, as every promise the store hands out is.</p>
+</div>
+<div class="tsd-parameters">
+<h4 class="tsd-parameters-title">Parameters</h4>
+<ul class="tsd-parameter-list">
+<li><span><span class="tsd-kind-parameter">key</span>: <span class="tsd-signature-type">string</span></span></li></ul></div>
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span></h4><aside class="tsd-sources">
+<p>Inherited from RecordStore.settled</p>
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/model/RecordStore.ts#L143">lib/model/RecordStore.ts:143</a></li></ul></aside></div></li></ul></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
@@ -158,7 +270,7 @@ an accessory which reads as paired now and unpaired after a restart.</p>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Constructors"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Constructors</summary>
 <div><a href="#constructor"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Constructor"><use href="../assets/icons.svg#icon-512"></use></svg><span>constructor</span></a></div></details>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Methods</summary>
-<div><a href="#getitem"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>get<wbr/>Item</span></a><a href="#initsync"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>init<wbr/>Sync</span></a><a href="#removeitemsync"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>remove<wbr/>Item<wbr/>Sync</span></a><a href="#setitemsync"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>set<wbr/>Item<wbr/>Sync</span></a></div></details></div></details></div>
+<div><a href="#getitem"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>get<wbr/>Item</span></a><a href="#idle" class="tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>idle</span></a><a href="#initsync"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>init<wbr/>Sync</span></a><a href="#removeitem"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>remove<wbr/>Item</span></a><a href="#removeitemsync"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>remove<wbr/>Item<wbr/>Sync</span></a><a href="#setitem"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>set<wbr/>Item</span></a><a href="#setitemsync"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>set<wbr/>Item<wbr/>Sync</span></a><a href="#settled" class="tsd-is-inherited"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>settled</span></a></div></details></div></details></div>
 <div class="site-menu">
 <nav class="tsd-navigation"><a href="../modules.html">@homebridge/hap-nodejs</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">

@@ -10,9 +10,9 @@
 <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
 <li><a href="" aria-current="page">CameraControllerState</a></li></ul>
 <h1>Interface CameraControllerState</h1></div>
-<div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">CameraControllerState</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#recordingmanagement">recordingManagement</a><span class="tsd-signature-symbol">?:</span> <a href="RecordingManagementState.html" class="tsd-signature-type tsd-kind-interface">RecordingManagementState</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#streammanagements">streamManagements</a><span class="tsd-signature-symbol">:</span> <a href="RTPStreamManagementState.html" class="tsd-signature-type tsd-kind-interface">RTPStreamManagementState</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
+<div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">CameraControllerState</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#microphonemuted">microphoneMuted</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#motionzonesmanagements">motionZonesManagements</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <a href="MotionZonesManagementState.html" class="tsd-signature-type tsd-kind-interface">MotionZonesManagementState</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#multitierstreammanagements">multiTierStreamManagements</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <a href="MultiTierStreamManagementState.html" class="tsd-signature-type tsd-kind-interface">MultiTierStreamManagementState</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#operatingmode">operatingMode</a><span class="tsd-signature-symbol">?:</span> <a href="OperatingModeState.html" class="tsd-signature-type tsd-kind-interface">OperatingModeState</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#recordingmanagement">recordingManagement</a><span class="tsd-signature-symbol">?:</span> <a href="RecordingManagementState.html" class="tsd-signature-type tsd-kind-interface">RecordingManagementState</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#speakermuted">speakerMuted</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#streammanagements">streamManagements</a><span class="tsd-signature-symbol">:</span> <a href="RTPStreamManagementState.html" class="tsd-signature-type tsd-kind-interface">RTPStreamManagementState</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#webrtcstreammanagements">webRTCStreamManagements</a><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <a href="WebRTCStreamManagementState.html" class="tsd-signature-type tsd-kind-interface">WebRTCStreamManagementState</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L347">lib/controller/CameraController.ts:347</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L956">lib/controller/CameraController.ts:956</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -20,22 +20,79 @@
 <div class="tsd-accordion-details">
 <section class="tsd-index-section">
 <h3 class="tsd-index-heading tsd-anchor-link" id="properties">Properties<a href="#properties" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-index-list"><a href="#recordingmanagement" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>recording<wbr/>Management?</span></a>
+<div class="tsd-index-list"><a href="#microphonemuted" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>microphone<wbr/>Muted?</span></a>
+<a href="#motionzonesmanagements" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>motion<wbr/>Zones<wbr/>Managements?</span></a>
+<a href="#multitierstreammanagements" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>multi<wbr/>Tier<wbr/>Stream<wbr/>Managements?</span></a>
+<a href="#operatingmode" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>operating<wbr/>Mode?</span></a>
+<a href="#recordingmanagement" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>recording<wbr/>Management?</span></a>
+<a href="#speakermuted" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>speaker<wbr/>Muted?</span></a>
 <a href="#streammanagements" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>stream<wbr/>Managements</span></a>
+<a href="#webrtcstreammanagements" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>web<wbr/>RTC<wbr/>Stream<wbr/>Managements?</span></a>
 </div></section></div></details></section></section>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="properties-1">Properties<a href="#properties-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
 <section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="microphonemuted"><code class="tsd-tag">Optional</code><span>microphone<wbr/>Muted</span><a href="#microphonemuted" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">microphoneMuted</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span></div>
+<div class="tsd-comment tsd-typography"><p>Whether the camera's Microphone is muted, which a camera with the camera capabilities block alone stores and restores. A run without the block
+drops it.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L986">lib/controller/CameraController.ts:986</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="motionzonesmanagements"><code class="tsd-tag">Optional</code><span>motion<wbr/>Zones<wbr/>Managements</span><a href="#motionzonesmanagements" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">motionZonesManagements</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <a href="MotionZonesManagementState.html" class="tsd-signature-type tsd-kind-interface">MotionZonesManagementState</a><span class="tsd-signature-symbol">&gt;</span></div>
+<div class="tsd-comment tsd-typography"><p>Each video sensor's motion zones state, keyed by its sensor UUID in lowercase: the state of every sensor the plugin lists for zones, written over the
+record the last restore read. The state of a sensor missing from the plugin's list is kept untouched. Present while the camera supplies a zones
+service or carries a restored record.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L981">lib/controller/CameraController.ts:981</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="multitierstreammanagements"><code class="tsd-tag">Optional</code><span>multi<wbr/>Tier<wbr/>Stream<wbr/>Managements</span><a href="#multitierstreammanagements" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">multiTierStreamManagements</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <a href="MultiTierStreamManagementState.html" class="tsd-signature-type tsd-kind-interface">MultiTierStreamManagementState</a><span class="tsd-signature-symbol">&gt;</span></div>
+<div class="tsd-comment tsd-typography"><p>Each video sensor's multi-tier stream state, keyed by its sensor UUID in lowercase: the state of every sensor the plugin supplies, written over the
+record the last restore read. The state of a sensor missing from the plugin's inventory is kept untouched. Present while the camera supplies a sensor
+or carries a restored record.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L969">lib/controller/CameraController.ts:969</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="operatingmode"><code class="tsd-tag">Optional</code><span>operating<wbr/>Mode</span><a href="#operatingmode" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">operatingMode</span><span class="tsd-signature-symbol">?:</span> <a href="OperatingModeState.html" class="tsd-signature-type tsd-kind-interface">OperatingModeState</a></div>
+<div class="tsd-comment tsd-typography"><p>The operating mode, present while a characteristic projects a field of it or while the camera carries a restored slice that holds a field none of its
+services projects. A state without it keeps the operating mode in <a href="#recordingmanagement" class="tsd-kind-property">CameraControllerState.recordingManagement</a>, which <code>deserialize</code> reads instead.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L963">lib/controller/CameraController.ts:963</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="recordingmanagement"><code class="tsd-tag">Optional</code><span>recording<wbr/>Management</span><a href="#recordingmanagement" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">recordingManagement</span><span class="tsd-signature-symbol">?:</span> <a href="RecordingManagementState.html" class="tsd-signature-type tsd-kind-interface">RecordingManagementState</a></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L349">lib/controller/CameraController.ts:349</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L958">lib/controller/CameraController.ts:958</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="speakermuted"><code class="tsd-tag">Optional</code><span>speaker<wbr/>Muted</span><a href="#speakermuted" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">speakerMuted</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span></div>
+<div class="tsd-comment tsd-typography"><p>Whether the camera's Speaker is muted, which a camera with the camera capabilities block alone stores where it has a Speaker and restores. A run
+without the block drops it.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L991">lib/controller/CameraController.ts:991</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="streammanagements"><span>stream<wbr/>Managements</span><a href="#streammanagements" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">streamManagements</span><span class="tsd-signature-symbol">:</span> <a href="RTPStreamManagementState.html" class="tsd-signature-type tsd-kind-interface">RTPStreamManagementState</a><span class="tsd-signature-symbol">[]</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L348">lib/controller/CameraController.ts:348</a></li></ul></aside></section></section></details></div>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L957">lib/controller/CameraController.ts:957</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="webrtcstreammanagements"><code class="tsd-tag">Optional</code><span>web<wbr/>RTC<wbr/>Stream<wbr/>Managements</span><a href="#webrtcstreammanagements" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">webRTCStreamManagements</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">Record</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <a href="WebRTCStreamManagementState.html" class="tsd-signature-type tsd-kind-interface">WebRTCStreamManagementState</a><span class="tsd-signature-symbol">&gt;</span></div>
+<div class="tsd-comment tsd-typography"><p>Each video sensor's WebRTC stream state, keyed by its sensor UUID in lowercase: the state of every sensor the plugin supplies a WebRTC stream service
+for, written over the record the last restore read. The state of a sensor missing from the plugin's inventory is kept untouched. Present while the
+camera supplies a WebRTC stream service or carries a restored record.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/controller/CameraController.ts#L975">lib/controller/CameraController.ts:975</a></li></ul></aside></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
@@ -50,7 +107,7 @@
 <h3>On This Page</h3></summary>
 <div class="tsd-accordion-details">
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Properties</summary>
-<div><a href="#recordingmanagement"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>recording<wbr/>Management</span></a><a href="#streammanagements"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>stream<wbr/>Managements</span></a></div></details></div></details></div>
+<div><a href="#microphonemuted"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>microphone<wbr/>Muted</span></a><a href="#motionzonesmanagements"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>motion<wbr/>Zones<wbr/>Managements</span></a><a href="#multitierstreammanagements"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>multi<wbr/>Tier<wbr/>Stream<wbr/>Managements</span></a><a href="#operatingmode"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>operating<wbr/>Mode</span></a><a href="#recordingmanagement"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>recording<wbr/>Management</span></a><a href="#speakermuted"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>speaker<wbr/>Muted</span></a><a href="#streammanagements"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>stream<wbr/>Managements</span></a><a href="#webrtcstreammanagements"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>web<wbr/>RTC<wbr/>Stream<wbr/>Managements</span></a></div></details></div></details></div>
 <div class="site-menu">
 <nav class="tsd-navigation"><a href="../modules.html">@homebridge/hap-nodejs</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">

@@ -32,15 +32,15 @@ and the answers to a list of device credential keys are not confirmed against a 
 </code><button type="button">Copy</button></pre>
 
 </div></div></section>
-<section class="tsd-panel tsd-hierarchy" data-refl="3696">
+<section class="tsd-panel tsd-hierarchy" data-refl="4588">
 <h4>Hierarchy</h4>
 <ul class="tsd-hierarchy">
 <li class="tsd-hierarchy-item"><span class="tsd-signature-type">EventEmitter</span>
 <ul class="tsd-hierarchy">
 <li class="tsd-hierarchy-item"><span class="tsd-hierarchy-target">NFCAccessManagement</span></li></ul></li></ul></section><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L185">lib/lock/NFCAccessManagement.ts:185</a></li>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L248">lib/lock/NFCAccessManagement.ts:248</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L186">lib/lock/NFCAccessManagement.ts:186</a></li>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L249">lib/lock/NFCAccessManagement.ts:249</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -78,7 +78,7 @@ and the answers to a list of device credential keys are not confirmed against a 
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <a href="" class="tsd-signature-type tsd-kind-class">NFCAccessManagement</a></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L262">lib/lock/NFCAccessManagement.ts:262</a></li></ul></aside></div></li></ul></section></section></details>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L263">lib/lock/NFCAccessManagement.ts:263</a></li></ul></aside></div></li></ul></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
@@ -90,11 +90,12 @@ and the answers to a list of device credential keys are not confirmed against a 
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>This destroys the NFCAccessManagement.
 It unregisters the SET handler it has associated with the given NFCAccess service.
-It removes all event handlers which were registered to this object.</p>
+It removes all event handlers which were registered to this object.
+It releases the answers the control point holds for its writers.</p>
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L310">lib/lock/NFCAccessManagement.ts:310</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L312">lib/lock/NFCAccessManagement.ts:312</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="emit"><span>emit</span><a href="#emit" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -108,7 +109,7 @@ It removes all event handlers which were registered to this object.</p>
 <li><span><span class="tsd-kind-parameter">state</span>: <a href="../interfaces/NFCAccessState.html" class="tsd-signature-type tsd-kind-interface">NFCAccessState</a></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">boolean</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L188">lib/lock/NFCAccessManagement.ts:188</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L189">lib/lock/NFCAccessManagement.ts:189</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="getservice"><span>get<wbr/>Service</span><a href="#getservice" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -118,7 +119,7 @@ It removes all event handlers which were registered to this object.</p>
 <h4 class="tsd-returns-title">Returns <a href="_definitions.Services.NFCAccess.html" class="tsd-signature-type tsd-kind-class">NFCAccess</a></h4><p>the NFCAccess service</p>
 <aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L290">lib/lock/NFCAccessManagement.ts:290</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L291">lib/lock/NFCAccessManagement.ts:291</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="getstate"><span>get<wbr/>State</span><a href="#getstate" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -128,7 +129,7 @@ It removes all event handlers which were registered to this object.</p>
 <h4 class="tsd-returns-title">Returns <a href="../interfaces/NFCAccessState.html" class="tsd-signature-type tsd-kind-interface">NFCAccessState</a></h4><p>a copy of everything the Home app has stored on the lock. It holds a private key.</p>
 <aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L297">lib/lock/NFCAccessManagement.ts:297</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L298">lib/lock/NFCAccessManagement.ts:298</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="on"><span>on</span><a href="#on" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -142,7 +143,7 @@ It removes all event handlers which were registered to this object.</p>
 <li><span><span class="tsd-kind-parameter">listener</span>: <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">state</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/NFCAccessState.html" class="tsd-signature-type tsd-kind-interface">NFCAccessState</a><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span></span></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">this</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L186">lib/lock/NFCAccessManagement.ts:186</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L187">lib/lock/NFCAccessManagement.ts:187</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="keyidentifier"><code class="tsd-tag">Static</code><span>key<wbr/>Identifier</span><a href="#keyidentifier" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -159,7 +160,7 @@ It removes all event handlers which were registered to this object.</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Buffer</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L283">lib/lock/NFCAccessManagement.ts:283</a></li></ul></aside></div></li></ul></section></section></details></div>
+<li>Defined in <a href="https://github.com/homebridge/HAP-NodeJS/blob/latest/src/lib/lock/NFCAccessManagement.ts#L284">lib/lock/NFCAccessManagement.ts:284</a></li></ul></aside></div></li></ul></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

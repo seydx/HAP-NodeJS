@@ -33,7 +33,7 @@ HAP-NodeJS is not an Apple certified HAP implementation, as this is only availab
 <pre><code class="sh"><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">install</span><span class="hl-1"> </span><span class="hl-2">@homebridge/hap-nodejs</span>
 </code><button type="button">Copy</button></pre>
 
-<p>HAP-NodeJS needs Node.js <code>^22.12.0 || ^24 || ^26</code>.</p>
+<p>HAP-NodeJS needs Node.js <code>^22.20.0 || ^24 || ^26</code>.</p>
 <p>The package is an ES module. Importing it works as usual, including <code>import hap from '@homebridge/hap-nodejs'</code>.
 CommonJS code can still <code>require('@homebridge/hap-nodejs')</code> on the Node.js versions above.</p>
 <h2 id="getting-started" class="tsd-anchor-link">Getting started<a href="#getting-started" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
@@ -42,6 +42,10 @@ CommonJS code can still <code>require('@homebridge/hap-nodejs')</code> on the No
 <p>There is also a pretty detailed guide on <a href="https://github.com/homebridge/HAP-NodeJS/wiki/Using-HAP-NodeJS-as-a-library">how to start developing with HAP-NodeJS</a>.
 Or you may just have a look at our <a href="https://github.com/homebridge/HAP-NodeJS-examples">examples</a> repository
 (or some of the old <a href="https://github.com/homebridge/HAP-NodeJS/tree/latest/src/accessories">accessory examples</a>).</p>
+<p>The example camera in <code>src/accessories/ModernCamera_example.ts</code> streams and records ffmpeg's test pattern with the camera features Apple introduced with iOS 27.
+It needs ffmpeg with <code>libx265</code> and <code>libopus</code>: run <code>npm run build</code>, then <code>node dist/accessories/ModernCamera_example.js</code>, and add it with the setup code it prints.</p>
+<p>Two guides cover those camera features. <a href="media/UpgradingCameraPlugins.md">Upgrading a Camera Plugin to HAP-NodeJS 2.4</a> is for plugin authors: what changed in the library and how a camera takes the new features.
+<a href="media/HKSV3Protocol.md">HomeKit Cameras in iOS 27</a> describes the features themselves and how a home hub behaves around them.</p>
 <p>The API documentation can be found <a href="https://developers.homebridge.io/hap-nodejs/">here</a>.</p>
 <p>See the FAQ on how to enable <a href="https://github.com/homebridge/HAP-NodeJS/wiki/FAQ#debug-mode">debug output</a> for HAP-NodeJS.</p>
 <h2 id="projects-based-on-hap-nodejs" class="tsd-anchor-link">Projects based on HAP-NodeJS<a href="#projects-based-on-hap-nodejs" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>

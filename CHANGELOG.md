@@ -2,7 +2,38 @@
 
 All notable changes to `@homebridge/hap-nodejs` will be documented in this file. This project tries to adhere to [Semantic Versioning](http://semver.org/).
 
-## v2.4.0 (Pending Release)
+## v2.4.0 (2026-12-17)
+
+### ⚠️ Upgrade notes
+
+- **Cameras have a new, modern form for iOS 27.** It is set up with the `cameraCapabilities` option and brings tiered live views at home, views from away over WebRTC, and recordings which the camera uploads itself. A camera set up as before keeps working, and nothing of it is deprecated. Start with [guides/UpgradingCameraPlugins.md](guides/UpgradingCameraPlugins.md).
+- **For developers using TypeScript**: some types changed, and a plugin may need small changes before it builds again. Plugins written in JavaScript are not affected.
+  - `CameraControllerOptions` is a union of `CameraControllerLegacyOptions` and `CameraControllerCapabilitiesOptions`. An object literal builds as before. An interface which extends it, a class which implements it, or a member read through a value of that type, like `options.streamingOptions`, does not. Type such a value as `CameraControllerLegacyOptions`.
+  - `RTPStreamManagement.setupEndpointsResponse` is gone. The answer to Setup Endpoints goes to the controller which asked and is not stored.
+  - `RecordingManagement.options` is optional, and so are the fields of `RecordingManagementState`. Check each before use.
+  - `handleRecordingStreamRequest` of `CameraRecordingDelegate` returns `AsyncIterable<RecordingPacket>`, where it was `AsyncGenerator<RecordingPacket>`. A delegate which returns a generator still fits. Read the result with `for await`.
+  - `AccessoryInfo.pairedAdminClients` is read-only, and `save()` and the static `remove()` of `AccessoryInfo`, `IdentifierCache` and `ControllerStorage` return a promise.
+  - `HAPConnection.srpServer` has the type of HAP-NodeJS's own SRP server, where it was the one of `fast-srp-hap`.
+  - `Characteristic`, `CharacteristicProps`, `CameraController` and `CameraControllerEvents` have new members. A subclass which declares one of the new names, or a `switch` which covers every camera event, needs the new names.
+- **For developers**: Setup Endpoints, Setup Data Stream Transport, Access Code Control Point, NFC Access Control Point, Crypto Hash, Setup Transfer Transport, Network Client Profile Control, Network Client Status Control and Network Access Violation Control no longer keep what a controller writes. A write no longer sets `Characteristic.value` or emits `change`, its answer reaches only the controller which wrote, and the accessory cache stores `null` for it. Take the write in `onSet` and return the answer from it.
+- **For developers**: a `change` listener which throws during an update HAP-NodeJS makes itself is reported as that characteristic's warning, and no longer stops the work HAP-NodeJS was doing. A plugin's own `updateValue()`, `updateCharacteristic()` and `sendEventNotification()` still throw it to the plugin.
+- **For developers**: a bridged accessory which is destroyed leaves its bridge inside `destroy()`. A later `removeBridgedAccessory()` for it throws.
+- **For developers**: `unpublish()` and `destroy()` settle once the accessory's records are saved. Await `unpublish()` before the process exits.
+- **For developers**: a restored camera or doorbell which is handed its own cached Motion Sensor, Occupancy Sensor or Doorbell service keeps that service on the accessory, where it was removed before. A restored camera also unlinks from its recording management every motion or occupancy sensor which is not among its `sensors`, one a plugin linked there itself included. The sensor stays on the accessory. State in `sensors` each sensor which should start recordings.
+- **For developers**: a camera whose `prepareStream` has not called back within 9 seconds has its session ended, and its delegate gets a STOP request. A `handleStreamRequest` whose promise rejects is answered at once with a failure.
+- **For developers**: a camera which is switched off refuses a read of Setup Endpoints and of Selected RTP Stream Configuration with `-70412`, where each read was answered with a value. A snapshot request which names no reason, while event or periodic snapshots are off, is refused with `-70412`, where it was `-70401`.
+- **For developers**: a recording delegate's `closeRecordingStream` is called with `CANCELLED` when the hub reads nothing for 12 seconds while the data stream is full. An open recording is also closed at a factory reset.
+- **For developers** using JavaScript: a camera controller throws a `TypeError` when its options hold no `delegate` or no `streamingOptions`, or a `recording` without its `options`. TypeScript already refused these.
+- **For developers**: `AccessCodeManagement` skips, with a warning, each entry of `accessCodes` whose identifier is not a whole number of 0 or more.
+- **For developers**: `microphone-change` and `speaker-change` are no longer sent through `emit()`. A listener added with `on()` hears them as before.
+- **For users**: HAP-NodeJS needs Node.js 22.20 or later, 24 or 26. Node.js 22.12 to 22.19 are no longer supported.
+- **For users**: every bridge, and every accessory published on its own, raises its configuration number once at its first start on 2.4.0. The Home app reads the accessory again. Pairings, rooms and names stay.
+- **For users**: a member of the home who is not an admin can no longer change a camera's Record Audio setting or its status light, or write Manually Disabled, Firmware Update Enabled or Proximity Control Enabled. Apple's HomeKit metadata marks these as admin-only, and HAP-NodeJS now refuses the write.
+- **For users**: the files in the `persist` folder are saved in the background, each synced to disk. A pairing is answered once its record is on disk, and anything not yet saved is written when the process exits. A process which is killed outright can lose a change made in the moment before.
+- **For users**: a pairing or identifier file in the `persist` folder which holds valid JSON but no record HAP-NodeJS can use is renamed to `.<name>.corrupt-<time>` and ignored, with a warning. The accessory then starts unpaired or with new IDs. Restore the file from a backup if the warning appears.
+- **For users**: a camera in the modern form adds a file `RecordingProvisioning.<username>.json` to the `persist` folder. It holds the camera's upload credential and its Camera Key, and is saved readable by its owner only. Back it up with the rest of the folder.
+- **For users**: a camera which offers more video resolutions than Apple's devices read prints a warning at start which names the resolutions no device reads. HAP-NodeJS sends such a list with the resolutions the HomeKit specification requires first, which gives an Apple Watch its live view (#1187). The plugin's author can shorten the list.
+- **For users**: the log can show warnings which were silent before, about how a plugin declared a characteristic. Each names the characteristic and the line of the plugin's code. Report it to the plugin's author.
 
 ### Changes
 
@@ -30,7 +61,7 @@ All notable changes to `@homebridge/hap-nodejs` will be documented in this file.
 - feat(camera): tell a plugin why a hub closed a recording (#1156) (@hjdhjd)
 - feat(camera): record on demand, from a stream started when a hub asks (#1156) (@hjdhjd)
 - feat(camera): name the cause of a failed stream and of a declined or timed-out recording (#1156) (@hjdhjd)
-- feat(camera): tell a plugin of each snapshot the library refuses (#1156) (@hjdhjd)
+- feat(camera): tell a plugin of each snapshot HAP-NodeJS refuses (#1156) (@hjdhjd)
 - feat(camera): keep a recording's lead-up from its viewers, with the reason a stream is asked for (#1156) (@hjdhjd)
 - fix(camera): keep a recording's sound when it arrives after its picture (#1156) (@hjdhjd)
 - fix(camera): stream a modern camera to a controller in insecure mode (#1156) (@hjdhjd)
@@ -39,6 +70,26 @@ All notable changes to `@homebridge/hap-nodejs` will be documented in this file.
 - fix(datastream): answer every request once and survive a plugin's error (#1156) (@hjdhjd)
 - fix(advertiser): release the mDNS responder when a goodbye fails (#1156) (@hjdhjd)
 - feat(definitions): add apple's new camera definitions from the latest v891 metadata
+- chore(deps): dependency updates
+- fix(controller-storage): retire the storage a destroy replaces, which then saves nothing more (#1157) (@hjdhjd)
+- fix(accessory): take a bridged accessory off its bridge when it is destroyed (#1157) (@hjdhjd)
+- fix(accessory-info): raise the configuration number when the HAP-NodeJS version changes (#1157) (@hjdhjd)
+- feat(storage): save each record in the background, its bytes and its directory synced to disk off the calling thread (#1157) (@hjdhjd)
+- fix(storage): set aside a stored pairing or identifier record that holds no record of its kind (#1157) (@hjdhjd)
+- fix(accessory): answer a pairing once its record is on disk, and save the pairing record and identifier cache in the background (#1157) (@hjdhjd)
+- fix(camera): answer a clip start and a provisioning write once each is on disk, without stopping video (#1157) (@hjdhjd)
+- fix(controller-storage): save once at the end of the turn a state changes, in place of the save timers (#1157) (@hjdhjd)
+- fix(storage): make setItemSync and removeItemSync safe on disk at their return (#1157) (@hjdhjd)
+- fix(storage): name the type of a value with no JSON form in its refusal (#1157) (@hjdhjd)
+- test(storage): prove that no save of HAP-NodeJS blocks the thread that sends video (#1157) (@hjdhjd)
+- feat(camera): upload a clip's sound as an audio track of its own, with playlists at HLS version 11 (#1158) (@hjdhjd)
+- feat(camera): end a clip at five minutes and continue its recording in the next clip (#1158) (@hjdhjd)
+- feat(camera): record every video tier, buffered or on demand, and upload each as a video level of the clip (#1158) (@hjdhjd)
+- feat(camera): let a modern camera state that it records nothing (#1158) (@hjdhjd)
+- fix(camera): keep the video a clip is waiting to send within the recording limit (#1158) (@hjdhjd)
+- fix(camera): date every picture of a stream on one clock (#1158) (@hjdhjd)
+- fix(camera): cut each video level at its own keyframes (#1158) (@hjdhjd)
+- docs(guides): update the camera guides (#1158) (@hjdhjd)
 - test(storage): skip the unwritable persist directory check when the tests run as root (#1166) (@ZeliardM)
 - feat(lock): let a delegate make the access code changes on a lock which holds its codes itself (#1165) (@ZeliardM)
 - fix(definitions): keep the answers of the access code control point from other controllers and the cache (#1163) (@ZeliardM)
@@ -46,14 +97,82 @@ All notable changes to `@homebridge/hap-nodejs` will be documented in this file.
 - fix(definitions): keep the reader key and the answers of the nfc access control point from other controllers and the cache (#1164) (@ZeliardM)
 - fix(camera): unlink a manually supplied sensor which was replaced or dropped from the recording management of a saved camera (#1162) (@ZeliardM)
 - refactor(advertiser): use `@homebridge/bonjour` from `bonjour-hap`
-- chore(deps): dependency updates
+- fix(camera): warn when a clip is refused for a missing upload credential, with HAP-NodeJS-<version> in its User-Agent (#1167) (@hjdhjd)
+- fix(camera): end each view on a tier whose pacer is taken off its buffer (#1167) (@hjdhjd)
+- fix(camera): report an operating-mode write only when it changes its setting, with the status R15 names for a refused snapshot (#1167) (@hjdhjd)
+- fix(accessory): publish an accessory again after its first publish did not finish, and survive a controller's reset that throws (#1167) (@hjdhjd)
+- fix(datastream): pace a recording to its hub, and close a live recording when its camera is destroyed (#1167) (@hjdhjd)
+- fix: answer a hub's write HAP-NodeJS cannot read as an invalid value, with one warning an hour that blames no plugin (#1167) (@hjdhjd)
+- fix(uuid): read a UUID against Apple's base without regard to case, in its short form and in a characteristic's null check (#1167) (@hjdhjd)
+- fix(definitions): rewrite only the spans the definitions generator finds whole (#1167) (@hjdhjd)
+- ci(release): publish only from a run whose own tests passed, with a test job for alpha (#1167) (@hjdhjd)
+- feat(camera): stream a view from away without SFrame to a browser, on an accessory in insecure mode (#1168) (@hjdhjd)
+- feat(camera): send a browser only the sections of a view its answer accepts (#1168) (@hjdhjd)
+- feat(camera): keep a browser's view when a connection closes, and take its writes on any connection (#1168) (@hjdhjd)
+- fix(camera): read an Opus frame that carries only silence as no voice (#1168) (@hjdhjd)
+- feat(camera): take talkback from a browser, its voice reaching the plugin through the same call (#1168) (@hjdhjd)
+- fix(camera): end a browser's view with no warning when the browser closes its media connection (#1168) (@hjdhjd)
+- docs(guides): update the camera guides (#1168) (@hjdhjd)
+- docs(guides): update the camera guides (#1170) (@hjdhjd)
+- refactor(util): move the command queue to the utilities, and run the systemd-resolved advertiser's updates on it (#1174) (@hjdhjd)
+- refactor(lock): make AccessCodeOperation a constant object with a type of the same name (#1174) (@hjdhjd)
+- fix(lock): take every good entry of an access code list that holds a bad one, and name the service and one cause in each warning (#1174) (@hjdhjd)
+- fix(lock): call the access code delegate for one write at a time, and stop waiting for a call once its write has timed out (#1174) (@hjdhjd)
+- fix(accessory): remove each service a restored controller drops, keeping only the saved services a camera's plugin supplies as its own (#1174) (@hjdhjd)
+- fix(datastream): answer a request whose handler's promise rejects, as one whose handler throws is answered (#1174) (@hjdhjd)
+- test(camera): prove a Start is refused on a camera with no upload credential, and keep the clip suite's tests from sharing saved marks or racing a clip's end (#1174) (@hjdhjd)
+- docs(typedoc): take the documentation's block tags from TypeDoc's own list (#1174) (@hjdhjd)
+- Dependency cleanup for 2.4.0. (#1175) (@hjdhjd)
+- test: read the test client's HTTP responses with a parser of its own and remove http-parser-js (#1179) (@hjdhjd)
+- Lock fixes for 2.4.0. (#1180) (@hjdhjd)
+- Public store for 2.4.0. (#1181) (@hjdhjd)
+- test: prove the test client keeps the bytes after a response, and reads one that arrives over separate reads (#1182) (@hjdhjd)
+- refactor(pair-setup): run the SRP server on Node's own BigInt and hashing, moving fast-srp-hap to the tests (#1182) (@hjdhjd)
+- docs(camera): state that the camera owns the sensor links of its recording service (#1182) (@hjdhjd)
+- perf(characteristic): count a value's whole steps without a string round trip where its range divides evenly (#1182) (@hjdhjd)
 - ci: replace the wiki discord notification action, which crashed on an edit summary
+- fix(camera): end a recording's sound at once when Recording Audio Active turns off, and take its write only from an admin controller (#1185) (@hjdhjd)
+- docs(guides): update the camera guides, the example camera and the mock publishing point (#1185) (@hjdhjd)
+- fix(camera): pace up to a second of video that arrives faster than it plays, and open a view at once while the pacer holds back the newest keyframe (#1185) (@hjdhjd)
+- feat(camera): let a modern camera state whether each video tier is used for viewing, recording or both (#1185) (@hjdhjd)
+- refactor(util): listen for every abort through one helper, which also acts on a signal already aborted (#1185) (@hjdhjd)
+- fix(camera): tell every listener a recording's start before its end (#1185) (@hjdhjd)
+- fix(camera): keep a recording's last seconds when a long gap, its source going away or a changed description ends it (#1185) (@hjdhjd)
+- feat(camera): let a plugin end a recording through the signal its shouldRecord answers (#1185) (@hjdhjd)
+- chore: fix every development dependency and override at an exact version, and set the version to 2.4.0 (#1185) (@hjdhjd)
+- fix(datastream): keep a Setup Data Stream Transport answer from other controllers, the characteristic's value and the accessory cache (#1186) (@hjdhjd)
+- docs(guides): state that a stream asked for again inside a recording hands over only newer video (#1186) (@hjdhjd)
+- fix(definitions): keep a write and its answer on the Wi-Fi router's control points, Crypto Hash and Setup Transfer Transport from other controllers (#1186) (@hjdhjd)
+- fix(characteristic): report a change listener that throws as the characteristic's warning, at every update HAP-NodeJS makes itself (#1186) (@hjdhjd)
+- fix(service): remove the service's own listeners from a characteristic it removes (#1186) (@hjdhjd)
+- refactor(camera): move the tier keeper's asking again for a lost tier onto one schedule for each tier and one class any holder of a tier can use (#1186) (@hjdhjd)
+- feat(camera): keep a view from away open when a tier's stream fails or does not start, and send the tier again once the plugin restarts it (#1186) (@hjdhjd)
+- feat(camera): keep a view at home open when its stream fails or does not start, and resume it in the same session with its sound (#1186) (@hjdhjd)
+- docs(guides): state that a view stays open while HAP-NodeJS asks for a lost tier again, and what a hub does after a stream or a recording ends (#1186) (@hjdhjd)
+- fix: name HAP-NodeJS in every warning, error and debug line it prints (#1186) (@hjdhjd)
+- fix(service): print a warning about how a characteristic was declared when its service is on no accessory (#1186) (@hjdhjd)
+- refactor(camera): drop the stream serializer's branch which can never run, keeping every saved stream (#1186) (@hjdhjd)
+- fix(datastream): refuse a message's array with an empty slot, as one that holds undefined is refused (#1186) (@hjdhjd)
+- refactor: loop over every collection with for...of instead of forEach (#1186) (@hjdhjd)
+- test(camera): open a sealed segment and a sealed start through one helper each in both clip suites (#1186) (@hjdhjd)
+- refactor(model): read the version through HAP-NodeJS's one version reader in AccessoryInfo (#1186) (@hjdhjd)
+- fix(storage): keep every controller's saved state where a plugin removes or adds a controller while another restores (#1186) (@hjdhjd)
+- refactor(camera): release every listener a camera adds to a characteristic with the part that added it (#1186) (@hjdhjd)
+- fix(camera): write a camera's sensor status, motion zones and upload credential status from its saved state alone when it is configured (#1186) (@hjdhjd)
+- fix(camera): end every tier's stream inside the call that removes a camera's controller (#1186) (@hjdhjd)
+- feat(accessory): replace a running camera's controller with replaceController, keeping its pairing, services and saved settings (#1186) (@hjdhjd)
+- docs(guides): state how a plugin changes a camera while it runs (#1186) (@hjdhjd)
+- fix(camera): refuse reads of Setup Endpoints and Selected RTP Stream Configuration with -70412 while a legacy camera or its stream is off (#1188) (@hjdhjd)
+- feat(definitions): take the camera services and characteristics from Apple's released metadata, with each motion zones service naming its video sensor (#1188) (@hjdhjd)
+- fix(accessory): take each write Apple's metadata marks admin-only from an admin controller alone, and keep a value an admin alone may read from other controllers (#1188) (@hjdhjd)
+- fix(camera): send the resolutions Apple requires first where a legacy camera's list is too long for Apple's devices to read in full, and warn of the ones they do not read (#1188) (@hjdhjd)
+- feat(camera): record every video sensor that has a tier to record, each clip naming its sensor, and answer a snapshot from the sensor a hub names (#1188) (@hjdhjd)
+- docs(guides): state how a camera of more than one video sensor is shown, viewed and recorded on iOS 27.3, and how to leave a sensor out (#1188) (@hjdhjd)
 
 ### Homebridge Dependencies
 
 - `@homebridge/bonjour` @ `v4.0.0`
 - `@homebridge/ciao` @ `v1.4.2`
-- `fast-srp-hap` @ `v2.0.5`
 
 ## v2.3.1 (2026-11-27)
 

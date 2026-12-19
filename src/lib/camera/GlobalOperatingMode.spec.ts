@@ -146,7 +146,7 @@ describe('global operating mode', () => {
     expect(capabilityKeys(configured(legacyOptions()).map)).toEqual([])
   })
 
-  it('deletes every prefixed key a camera without the block restores, keeps every other key and reports the change', () => {
+  it('deletes every prefixed key but Camera Capabilities\' a camera without the block restores, keeps every other key and reports the change', () => {
     const saved = savedMapOf(new CameraController(withCapabilities()))
     saved['cameraCapabilities:retired'] = new Service.CameraCapabilities('', '')
     const kept = Object.keys(saved).filter(key => !key.startsWith('cameraCapabilities:'))
@@ -154,7 +154,7 @@ describe('global operating mode', () => {
     const restored = new CameraController(legacyOptions()).initWithServices(saved)
 
     expect(restored).toBeDefined()
-    expect(capabilityKeys(restored!)).toEqual([])
+    expect(capabilityKeys(restored!)).toEqual(['cameraCapabilities:cameraCapabilities'])
     expect(Object.keys(restored!)).toEqual(expect.arrayContaining(kept))
   })
 
@@ -165,7 +165,7 @@ describe('global operating mode', () => {
     const restored = new DoorbellController(legacyOptions()).initWithServices(saved)
 
     expect(capabilityKeys(constructed)).toContain(GLOBAL_OPERATING_MODE)
-    expect(capabilityKeys(restored!)).toEqual([])
+    expect(capabilityKeys(restored!)).toEqual(['cameraCapabilities:cameraCapabilities'])
   })
 
   it('emits one operating-mode change per write on either projection and none for the refresh', async () => {

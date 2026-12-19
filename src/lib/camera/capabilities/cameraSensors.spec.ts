@@ -117,6 +117,13 @@ const CAMERA_CAPABILITIES_TWO_SENSORS_HEX = '01010102ff01b001080102000f020270080
   + '00400080000000000000050201030302a0050402380405011e0604000300000704200300000000052c0110c0000006000040008000000000'
   + '0000060201040302e0010402680105010f0604b40000000704be000000'
 
+// A value listing no sensors, its Camera Sensors item of zero length.
+const CAMERA_CAPABILITIES_NO_SENSORS: CameraCapabilitiesPayload = {
+  version: 1,
+  cameraSensors: [],
+}
+const CAMERA_CAPABILITIES_NO_SENSORS_HEX = '0101010200'
+
 const CONTRIBUTING_SENSORS: ContributingSensorsPayload = {
   sensorList: [
     { sensorUUID: SENSOR_1 },
@@ -147,6 +154,13 @@ describe('camera sensors', () => {
 
     expect(Buffer.from(encodeCameraCapabilities(CAMERA_CAPABILITIES_TWO_SENSORS), 'base64').toString('hex')).toBe(CAMERA_CAPABILITIES_TWO_SENSORS_HEX)
     expect(decodeCameraCapabilities(value)).toEqual(CAMERA_CAPABILITIES_TWO_SENSORS)
+  })
+
+  it('encodes and decodes camera capabilities listing no sensors, their camera sensors item of zero length', () => {
+    const value = Buffer.from(CAMERA_CAPABILITIES_NO_SENSORS_HEX, 'hex').toString('base64')
+
+    expect(Buffer.from(encodeCameraCapabilities(CAMERA_CAPABILITIES_NO_SENSORS), 'base64').toString('hex')).toBe(CAMERA_CAPABILITIES_NO_SENSORS_HEX)
+    expect(decodeCameraCapabilities(value)).toEqual(CAMERA_CAPABILITIES_NO_SENSORS)
   })
 
   it('encodes and decodes contributing sensors', () => {

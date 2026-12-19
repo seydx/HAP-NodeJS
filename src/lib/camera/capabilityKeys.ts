@@ -2,7 +2,8 @@ import type { ControllerServiceMap } from '../controller/index.js'
 import type { Service } from '../Service.js'
 
 /**
- * The prefix of every service-map key the camera capabilities block owns. A restore without the block can find and delete each one.
+ * The prefix of every service-map key the camera capabilities block owns. A restore finds each one by the prefix and deletes every one the configured
+ * camera does not claim.
  */
 export const CAPABILITY_KEY_PREFIX = 'cameraCapabilities:'
 

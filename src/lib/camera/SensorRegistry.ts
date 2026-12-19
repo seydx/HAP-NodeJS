@@ -24,6 +24,15 @@ export class SensorRegistry {
   static readonly SERVICE_KEY = `${CAPABILITY_KEY_PREFIX}cameraCapabilities`
 
   /**
+   * The Camera Capabilities value that lists no video sensors, which a camera without the camera capabilities block states on the service it keeps until
+   * its accessory removes it.
+   */
+  private static readonly NO_SENSORS = encodeCameraCapabilities({
+    version: CAMERA_CAPABILITIES_DATA_VERSION,
+    cameraSensors: [],
+  })
+
+  /**
    * The sensor UUIDs, in lowercase, in the registry's order: every sensor labelled Primary first and the rest after, each group in the plugin's order. A
    * controller on iOS 27.3 shows every sensor and lets the viewer change between them, and a hub's snapshot that names no sensor is answered from the
    * first, which is the Primary sensor whatever order the plugin lists its sensors in.
@@ -85,9 +94,7 @@ export class SensorRegistry {
    * @returns The service, the saved one or a new one.
    */
   advertise(service: CameraCapabilities = new Service.CameraCapabilities('', '')): CameraCapabilities {
-    service.setCharacteristic(Characteristic.Version, CAMERA_SPECIFICATION_VERSION)
-    service.setCharacteristic(Characteristic.CameraCapabilitiesData, this.capabilities)
-    return service
+    return SensorRegistry.write(service, this.capabilities)
   }
 
   /**
@@ -108,6 +115,49 @@ export class SensorRegistry {
 
     serviceMap[SensorRegistry.SERVICE_KEY] = service
     return true
+  }
+
+  /**
+   * Reconciles a restored service map for a camera without the camera capabilities block. A Camera Capabilities service a run with the block saved is
+   * kept and states that the camera has no video sensors, until the camera's accessory removes it once a paired controller has read it. In testing on iOS
+   * 27.3, Apple's devices went on holding the video sensors a camera had stated and refused each view, because no legacy stream service carries a sensor:
+   * a hub let go of those sensors once the service listed none, and the other devices once the service was then gone. A Manually Disabled a plugin added
+   * leaves the service, since a camera without the block binds nothing on it to its operating-mode policy. A map without the service is left alone, and the
+   * reconcile builds none.
+   * @param serviceMap - The camera's service map.
+   * @returns Whether the map changed, which it never does: the saved service keeps its key, and none is added.
+   */
+  static reconcileWithoutSensors(serviceMap: ControllerServiceMap): boolean {
+    const saved = serviceMap[SensorRegistry.SERVICE_KEY] as CameraCapabilities | undefined
+
+    if (saved) {
+      SensorRegistry.write(saved, SensorRegistry.NO_SENSORS)
+
+      const manuallyDisabled = saved.characteristics.find(candidate => candidate.UUID === Characteristic.ManuallyDisabled.UUID)
+
+      if (manuallyDisabled) {
+        saved.removeCharacteristic(manuallyDisabled)
+      }
+    }
+
+    return false
+  }
+
+  /**
+   * Builds the Camera Capabilities service that lists no video sensors, at the specification version and on the definition's characteristics alone, which
+   * the accessory of a camera without the camera capabilities block gives the camera where the accessory's last run served the service and its map holds
+   * none, as at a start that builds the accessory anew.
+   * @returns The service.
+   */
+  static buildWithoutSensors(): CameraCapabilities {
+    return SensorRegistry.write(new Service.CameraCapabilities('', ''), SensorRegistry.NO_SENSORS)
+  }
+
+  // The one writer of the specification version and a Camera Capabilities value, which an advertised service and a kept one each take.
+  private static write(service: CameraCapabilities, capabilities: string): CameraCapabilities {
+    service.setCharacteristic(Characteristic.Version, CAMERA_SPECIFICATION_VERSION)
+    service.setCharacteristic(Characteristic.CameraCapabilitiesData, capabilities)
+    return service
   }
 
   /**

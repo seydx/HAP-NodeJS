@@ -2206,10 +2206,46 @@ export class CameraController extends EventEmitter implements SerializableContro
   }
 
   /**
+   * The keys of the services the camera keeps from a run with the capabilities block, which its accessory removes once a paired controller has read them:
+   * the Camera Capabilities key, for a camera without the block whose map holds a service under it, and none for a camera with the block or a map without
+   * one. The camera holds no reference to such a service, which is why its accessory can remove it outside a configure.
+   * @param serviceMap - The camera's service map, as its accessory holds it.
+   * @private
+   */
+  keptCapabilityKeys(serviceMap: CameraControllerServiceMap): string[] {
+    return (!this.sensorRegistry && (serviceMap[SensorRegistry.SERVICE_KEY] !== undefined))
+      ? [SensorRegistry.SERVICE_KEY]
+      : []
+  }
+
+  /**
+   * Builds the Camera Capabilities service a camera without the capabilities block keeps from a run with the block, for an accessory whose last run served
+   * one and that holds none at its publish, as one the start built anew holds none: for a camera without the block whose map holds no service under that
+   * service's key, the service listing no video sensors, put under the key in the map handed, which is then ordered to lead with it as every map the
+   * camera builds does. The accessory adds the service, and removes it once a paired controller has read it, as it removes the one a restore keeps.
+   * @param serviceMap - The camera's service map, as its accessory holds it, changed in place.
+   * @returns The service, or `undefined` for a camera with the block and for a map that holds one.
+   * @private
+   */
+  buildKeptCapabilities(serviceMap: CameraControllerServiceMap): CameraCapabilities | undefined {
+    if (this.sensorRegistry || (serviceMap[SensorRegistry.SERVICE_KEY] !== undefined)) {
+      return undefined
+    }
+
+    const service = SensorRegistry.buildWithoutSensors()
+
+    serviceMap[SensorRegistry.SERVICE_KEY] = service
+    orderServiceMap(serviceMap, this.capabilityServiceKeys())
+
+    return service
+  }
+
+  /**
    * The type of every service the camera builds with an empty subtype, by the rules its construct and its restore share: each sensor its options build, its
    * Microphone and Speaker where it publishes them, the recording services where it records, the capabilities block's own services where it has the block,
-   * and the HKSV3 recording services where it records with the block. The accessory refuses a replacement that would add one of these beside a service of
-   * the same type it already holds, before the running camera leaves.
+   * and the HKSV3 recording services where it records with the block. A camera without the block builds a Camera Capabilities service only at its
+   * accessory's publish, where the accessory's last run served one, and otherwise adopts the one a run with the block saved: a replacement builds none. The
+   * accessory refuses a replacement that would add one of these beside a service of the same type it already holds, before the running camera leaves.
    * @private
    */
   serviceTypesWithoutSubtype(): WithUUID<typeof Service>[] {
@@ -2301,15 +2337,19 @@ export class CameraController extends EventEmitter implements SerializableContro
     return RecordingManagement.reconcile(serviceMap, create)
   }
 
-  // The camera capabilities block's reconcilers in the order they run, none for a camera without the block: the surface, the advertisement, then every
-  // video sensor's multi-tier stream service, WebRTC stream service and motion zones service, family by family, each family in the registry's order, and
-  // last, on a camera that records, the HKSV3 recording management's services, after the recording reconciler has made the feed it uploads from. A camera
-  // that records nothing leaves that reconciler out, and the capability key sweep deletes those services where a restored map holds them.
+  // The reconcilers of the capability keys the camera claims, in the order they run. A camera with the block reconciles the surface, the advertisement,
+  // then every video sensor's multi-tier stream service, WebRTC stream service and motion zones service, family by family, each family in the registry's
+  // order, and last, on a camera that records, the HKSV3 recording management's services, after the recording reconciler has made the feed it uploads from.
+  // A camera that records nothing leaves that reconciler out, and the capability key sweep deletes those services where a restored map holds them. A camera
+  // without the block reconciles the Camera Capabilities service alone, keeping a saved one with no video sensors listed until its accessory removes it, and
+  // building none at a construct or a restore.
   private capabilityReconcilers(): ServiceMapReconciler[] {
     const { bufferRecording, sensorRegistry } = this
 
     if (!sensorRegistry) {
-      return []
+      return [
+        map => SensorRegistry.reconcileWithoutSensors(map),
+      ]
     }
 
     const recording: ServiceMapReconciler[] = bufferRecording
@@ -2340,17 +2380,17 @@ export class CameraController extends EventEmitter implements SerializableContro
     ]
   }
 
-  /* The camera capabilities block's keys, in the order every map this controller builds, and every restored map its reconcilers change, leads with them: Camera
-   * Capabilities, Camera Global Operating Mode, then each video sensor's multi-tier stream service, WebRTC stream service and motion zones service, family by
-   * family, each family in the registry's order, then the HKSV3 recording management's services on a camera that records, and none for a camera without
-   * the block. The accessory
-   * adds the services a configure adds in map order and numbers each new service above every number it holds. The block's new services take lower
-   * numbers than any other service the same configure adds.
+  /* The capability keys the camera claims, in the order every map this controller builds, and every restored map its reconcilers change, leads with them.
+   * A camera with the block claims Camera Capabilities, Camera Global Operating Mode, then each video sensor's multi-tier stream service, WebRTC stream
+   * service and motion zones service, family by family, each family in the registry's order, then the HKSV3 recording management's services on a camera
+   * that records. A camera without the block claims the Camera Capabilities key alone, the key of the service it keeps where a restored map holds one or its
+   * accessory's publish gave it one, until its accessory removes that service. The accessory adds the services a configure adds in map order and numbers each
+   * new service above every number it holds. The block's new services take lower numbers than any other service the same configure adds.
    * Reordering alone is no update: a restored service keeps its number wherever its key stands, and a restore that changes nothing leaves the map as saved.
    */
   private capabilityServiceKeys(): string[] {
     if (!this.sensorRegistry) {
-      return []
+      return [SensorRegistry.SERVICE_KEY]
     }
 
     return [
@@ -2398,7 +2438,6 @@ export class CameraController extends EventEmitter implements SerializableContro
 
   private reconcileMotionSensor(serviceMap: CameraControllerServiceMap): boolean {
     const option = this.sensorOptions?.motion
-    const savedWithBlock = Object.keys(serviceMap).some(key => key.startsWith(CAPABILITY_KEY_PREFIX))
     const { service, modified } = this.reconcileSensor(serviceMap, 'motionService', option, () => activeSensor(new Service.MotionSensor('', '')))
 
     if (service) {
@@ -2409,11 +2448,13 @@ export class CameraController extends EventEmitter implements SerializableContro
       }
     }
 
-    /* A camera restored without the capabilities block whose saved map carries a key under the capability prefix ran with the block before, when the
-     * controller added Contributing Sensors and Motion Enabled to its motion sensor, which is why they leave the motion sensor in use, whoever built it, a plugin's
-     * own among them, as the capability key sweep drops the block's services. A camera that never had the block keeps whatever the plugin gave its sensor.
+    /* A camera restored without the capabilities block whose saved map carries a capability key the camera does not claim, which the capability key sweep
+     * deletes, returns from a run with the block, when the controller added Contributing Sensors and Motion Enabled to its motion sensor. They leave the
+     * motion sensor in use at that restore, whoever built it, a plugin's own among them. A later restore finds the kept Camera Capabilities key alone, or no
+     * capability key once its accessory has removed that service, as a camera that never had the block finds none: each keeps whatever the plugin gave its
+     * sensor.
      */
-    if (!this.sensorRegistry && savedWithBlock && service) {
+    if (!this.sensorRegistry && service && this.unclaimedCapabilityKeys(serviceMap).length > 0) {
       for (const type of [Characteristic.ContributingSensors, Characteristic.MotionEnabled]) {
         const characteristic = service.characteristics.find(candidate => candidate.UUID === type.UUID)
 
@@ -2511,23 +2552,28 @@ export class CameraController extends EventEmitter implements SerializableContro
     return false
   }
 
-  // Every key under the capability prefix that the configured block does not claim is deleted, and a camera restored without the block keeps no orphaned
-  // service, whichever run of the camera saved the key. The block claims the surface's key, the advertisement's and the key of each per-sensor management
-  // the reconcile built, the WebRTC and motion zones managements among them, and the HKSV3 recording management's keys on a camera that records. The
-  // services of a video sensor missing from the plugin's inventory are deleted, as is every zones key of a sensor whose entry gives no motionZones
-  // function and every HKSV3 recording key of a camera that records nothing, and a camera without the block claims none, its WebRTC keys among them.
+  // Every key under the capability prefix that the configured camera does not claim is deleted, whichever run of the camera saved it. A camera with the
+  // block claims the surface's key, the advertisement's and the key of each per-sensor management the reconcile built, the WebRTC and motion zones
+  // managements among them, and the HKSV3 recording management's keys on a camera that records. The services of a video sensor missing from the plugin's
+  // inventory are deleted, as is every zones key of a sensor whose entry gives no motionZones function and every HKSV3 recording key of a camera that
+  // records nothing. A camera without the block claims the advertisement's key alone, which keeps a saved Camera Capabilities service, until its accessory
+  // removes it, and deletes every other service of the block, its WebRTC services among them.
   private reconcileCapabilityKeys(serviceMap: CameraControllerServiceMap): boolean {
-    const claimed = this.capabilityServiceKeys()
-    let modified = false
+    const unclaimed = this.unclaimedCapabilityKeys(serviceMap)
 
-    for (const key of Object.keys(serviceMap)) {
-      if (key.startsWith(CAPABILITY_KEY_PREFIX) && !claimed.includes(key)) {
-        delete serviceMap[key]
-        modified = true
-      }
+    for (const key of unclaimed) {
+      delete serviceMap[key]
     }
 
-    return modified
+    return unclaimed.length > 0
+  }
+
+  // The keys under the capability prefix the camera does not claim, which the capability key sweep deletes. A camera with the block claims each per-sensor
+  // key as its reconcilers build the sensor's management, which is why the sweep reads these after every reconciler that claims a key.
+  private unclaimedCapabilityKeys(serviceMap: CameraControllerServiceMap): string[] {
+    const claimed = this.capabilityServiceKeys()
+
+    return Object.keys(serviceMap).filter(key => key.startsWith(CAPABILITY_KEY_PREFIX) && !claimed.includes(key))
   }
 
   // overwritten in DoorbellController (to avoid cyclic dependencies, I hate typescript for that)

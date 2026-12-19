@@ -74,7 +74,28 @@ export class IdentifierCache {
   }
 
   getIID(accessoryUUID: string, serviceUUID: string, serviceSubtype?: string, characteristicUUID?: string): number {
-    const key = `${accessoryUUID
+    const key = IdentifierCache.iidKey(accessoryUUID, serviceUUID, serviceSubtype, characteristicUUID)
+    // ensure that our "next IID" field for this accessory is not expired
+    this.getCache(`${accessoryUUID}|nextIID`)
+    return this.getCache(key) || this.setCache(key, this.getNextIID(accessoryUUID))
+  }
+
+  /**
+   * Whether the cache holds an instance ID for an accessory's service of a type that has no subtype, read without marking the key used. A publisher that
+   * purges unused IDs expires, at every pass, the keys of each service the pass does not serve, which is why the answer between the cache's load and the
+   * publish's first pass tells whether the accessory's last run served such a service. A publisher that keeps unused IDs expires none, and the answer then
+   * tells only that some run served one.
+   * @param accessoryUUID - The accessory's UUID.
+   * @param serviceUUID - The UUID of the service's type.
+   * @returns Whether the cache holds the service's instance ID.
+   */
+  holdsService(accessoryUUID: string, serviceUUID: string): boolean {
+    return this._cache[IdentifierCache.iidKey(accessoryUUID, serviceUUID)] !== undefined
+  }
+
+  // The key an instance ID is cached under: the accessory's UUID and the service's, then the service's subtype and the characteristic's UUID where given.
+  private static iidKey(accessoryUUID: string, serviceUUID: string, serviceSubtype?: string, characteristicUUID?: string): string {
+    return `${accessoryUUID
     }|${serviceUUID
     }${serviceSubtype
       ? `|${serviceSubtype}`
@@ -82,9 +103,6 @@ export class IdentifierCache {
     }${characteristicUUID
       ? `|${characteristicUUID}`
       : ''}`
-    // ensure that our "next IID" field for this accessory is not expired
-    this.getCache(`${accessoryUUID}|nextIID`)
-    return this.getCache(key) || this.setCache(key, this.getNextIID(accessoryUUID))
   }
 
   getNextAID(): number {

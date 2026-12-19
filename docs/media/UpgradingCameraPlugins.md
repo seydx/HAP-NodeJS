@@ -549,6 +549,16 @@ const controller = wantsModernForm(device)
 - **Fall back if the constructor throws.** Wrap the modern construction, and on a throw build the legacy camera instead. A mistake the constructor catches then never takes a user's cameras away.
 - **Say so when the modern form is in use.** Users look for that line to see whether it worked.
 - **To change a camera's form, construct it in the other form at the next start.** The library adds and removes the services to match and tells HomeKit the configuration changed. Its other options can change while it runs, through [Changing A Camera While It Runs](#changing-a-camera-while-it-runs).
+- **A camera changed from the modern form to the legacy form keeps its Camera Capabilities service until its controllers have read it, listing no video sensors.**
+  HAP-NodeJS then removes it, ten seconds after the last time a paired controller read the accessory's database. Every other service of the modern form leaves
+  at the change. In testing on iOS 27.3, Apple's devices went on asking for such a camera's video sensor and refused each live view. A hub let go of the sensor
+  once the camera stated it had none, and the other devices followed once that service was gone. Where a home's hub couldn't reach the camera in that time, the
+  camera needs to be put in the modern form and back once. A Home app that was open before HAP-NodeJS removed the service may need to be quit and opened again.
+  A change of form goes through a start, never a removal of the controller and a configure of another. HAP-NodeJS keeps the service for a camera Homebridge
+  restores from its cache, and for a camera built anew whose controller is configured on an accessory that's on its server when that server publishes: an
+  external accessory, and a camera of an accessory plugin or a static platform. A platform camera registered anew after its bridge published, as every one on a
+  child bridge is, needs to be put in the modern form and back once, after which Homebridge restores it from its cache. An external accessory is built anew at
+  every start: configure its camera's controller before you publish it, because one configured after its publish never keeps the service.
 - **A modern camera run on a library before 2.4 is half-working until the library moves forward again.** Nothing crashes and no setting is reset, but the older library lists the camera's new services with no code behind them: motion can read inactive, snapshots can go unanswered and a live view can fail to start. Going forward to 2.4 again restores it, and a camera that never used the modern form isn't affected.
 
 [homebridge-unifi-protect](https://github.com/hjdhjd/homebridge-unifi-protect) serves both forms this way, and is a working example to read.

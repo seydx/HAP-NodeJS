@@ -110,6 +110,9 @@ function isCharacteristicOperationContext(context: unknown): context is Characte
 const hksvDebug = createDebug('HAP-NodeJS:HKSV')
 const MAX_ACCESSORIES = 149 // Maximum number of bridged accessories per bridge.
 const MAX_SERVICES = 100
+// The wait, in milliseconds, from the last answer that stated a camera's kept Camera Capabilities service to a paired controller to that service's removal:
+// long enough for the reads the controllers make at one configuration change, and for a hub to act on the database it fetched.
+const CAPABILITY_WITHDRAWAL_WAIT = 10000
 // The debug lines print this in place of a value written to or read from a sensitive characteristic, because users paste debug logs into public issues.
 const REDACTED_VALUE = '<redacted>'
 
@@ -558,6 +561,16 @@ export class Accessory extends EventEmitter {
   _setupURI?: string
 
   private configurationChangeDebounceTimeout?: NodeJS.Timeout
+  /**
+   * The published accessory's wait for the removal of the Camera Capabilities service each camera in {@link statedCameras} keeps, which every answer that
+   * states such a camera to a paired controller starts again.
+   */
+  private capabilityWithdrawalTimeout?: NodeJS.Timeout
+  /**
+   * Each camera keeping a Camera Capabilities service that an answer to a paired controller's read of the accessory database stated, by its controller
+   * context, with its accessory: the published accessory or one bridged to it. Held on the published accessory until the wait ends or it unpublishes.
+   */
+  private readonly statedCameras = new Map<ControllerContext, Accessory>()
   /**
    * Counts the calls of {@link unpublish}, so a {@link publish} which waited for an advertiser check can see that it was cancelled meanwhile.
    */
@@ -1091,7 +1104,8 @@ export class Accessory extends EventEmitter {
    * the call, and the running camera then removes every listener of its own. The replacement's listeners hear the restored values with the reason
    * `restore`, and the replacement starts the streams HAP-NodeJS keeps running within the call, which is why a plugin attaches the replacement's
    * listeners, and states its source away where the device cannot be reached, before the call. The configuration number moves as a restart would move
-   * it, once, at the accessory's next configuration pass.
+   * it, at the accessory's next configuration pass, and a camera that returns to the legacy form moves it once more when its kept Camera Capabilities
+   * service leaves, once a paired controller has read the accessory's database.
    *
    * It throws, changing nothing, for a `controller` that is not the camera's controller configured on this accessory, a `replacement` that is the same
    * object or no camera's controller, and a call made while HAP-NodeJS is calling a controller of this accessory: inside a configure, a removal or a
@@ -1523,12 +1537,32 @@ export class Accessory extends EventEmitter {
 
   /**
    * Returns a JSON representation of this accessory suitable for delivering to HAP clients, each characteristic the connection may not read, as the
-   * published accessory decides for its bridged accessories too, answered with its default value.
+   * published accessory decides for its bridged accessories too, answered with its default value. The published accessory reads the bridged accessories it
+   * serves as the build starts, and notes there, in the map its caller hands it, each camera the representation carries that keeps a Camera Capabilities
+   * service.
    */
-  private async toHAP(connection: HAPConnection, contactGetHandlers: boolean, readable: (characteristic: Characteristic) => boolean):
-  Promise<AccessoryJsonObject[]> {
+  private async toHAP(
+    connection: HAPConnection,
+    contactGetHandlers: boolean,
+    readable: (characteristic: Characteristic) => boolean,
+    stated?: Map<ControllerContext, Accessory>,
+  ): Promise<AccessoryJsonObject[]> {
     assert(this.aid, `aid cannot be undefined for accessory '${this.displayName}'`)
     assert(this.services.length, `accessory '${this.displayName}' does not have any services!`)
+
+    const served = this.bridged
+      ? []
+      : this.servedBridgedAccessories()
+
+    if (stated) {
+      for (const accessory of [this, ...served]) {
+        for (const context of Object.values(accessory.controllers)) {
+          if (Accessory.keptCapabilityKeys(context).length > 0) {
+            stated.set(context, accessory)
+          }
+        }
+      }
+    }
 
     const accessory: AccessoryJsonObject = {
       aid: this.aid,
@@ -1537,12 +1571,7 @@ export class Accessory extends EventEmitter {
 
     const accessories: AccessoryJsonObject[] = [accessory]
 
-    if (!this.bridged) {
-      accessories.push(...await Promise.all(
-        this.servedBridgedAccessories()
-          .map(accessory => accessory.toHAP(connection, contactGetHandlers, readable).then(value => value[0])),
-      ))
-    }
+    accessories.push(...await Promise.all(served.map(accessory => accessory.toHAP(connection, contactGetHandlers, readable).then(value => value[0]))))
 
     return accessories
   }
@@ -1695,6 +1724,9 @@ export class Accessory extends EventEmitter {
     for (const accessory of this.bridgedAccessories) {
       accessory.handAccessoryContext()
     }
+
+    // A camera built anew takes the Camera Capabilities service its accessory's last run served, which the ID assignment hands that run's instance IDs.
+    this.handOverKeptCapabilities(this._identifierCache)
 
     // assign aid/iid
     this._assignIDs(this._identifierCache)
@@ -1871,6 +1903,12 @@ export class Accessory extends EventEmitter {
       clearTimeout(this.configurationChangeDebounceTimeout)
       this.configurationChangeDebounceTimeout = undefined
     }
+    if (this.capabilityWithdrawalTimeout) {
+      // A camera keeps its Camera Capabilities service until a read after the next publish states it again.
+      clearTimeout(this.capabilityWithdrawalTimeout)
+      this.capabilityWithdrawalTimeout = undefined
+    }
+    this.statedCameras.clear()
     if (this._server) {
       this._server.destroy()
       this._server = undefined
@@ -1955,6 +1993,95 @@ export class Accessory extends EventEmitter {
     // 1s is fine, HomeKit is built so that no iid or aid conflicts occur with configuration updates.
     // Thus, the only thing happening when the txt update arrives late is already removed accessories/services
     // not responding or new accessories/services not yet shown
+  }
+
+  /* Gives each camera without the capabilities block, on this accessory or one bridged to it, the Camera Capabilities service its accessory's last run
+   * served, where the accessory holds none, as at a start that builds the accessory anew. The camera builds the service listing no video sensors into its
+   * controller context's own map, which the removal reads, and the accessory adds it before the publish assigns IDs, after which it is a kept service as a
+   * restore keeps one. The identifier cache tells what the last run served only where this accessory purges unused IDs, which expires at each pass the keys
+   * of every service the pass does not serve, and a publisher that keeps unused IDs reads nothing. An accessory that holds a Camera Capabilities service or
+   * stands at its limit of services is passed over, and every camera shares one controller ID, which leaves each accessory one add at most: no refusal of
+   * addService is left to throw out of the publish. The add is a guarded call, because it tells a bridged accessory's change listeners, and a throw from a
+   * plugin's listener would otherwise fail the publish of the accessory's bridge. A service whose add such a throw cut short is on its accessory and in the
+   * camera's map all the same, which is why the publish serves it and the removal takes it as it takes any other.
+   */
+  private handOverKeptCapabilities(identifierCache: IdentifierCache): void {
+    if (!this.shouldPurgeUnusedIDs) {
+      return
+    }
+
+    for (const accessory of [this, ...this.bridgedAccessories]) {
+      const owed = identifierCache.holdsService(accessory.UUID, Service.CameraCapabilities.UUID)
+        && !accessory.services.some(service => service.UUID === Service.CameraCapabilities.UUID)
+        && (accessory.services.length < MAX_SERVICES)
+
+      if (!owed) {
+        continue
+      }
+
+      for (const { controller, serviceMap } of Object.values(accessory.controllers)) {
+        const service = (controller instanceof CameraController)
+          ? controller.buildKeptCapabilities(serviceMap)
+          : undefined
+
+        if (service) {
+          callDelegate(() => accessory.addService(service), `[${accessory.displayName}] The handover of the kept Camera Capabilities service failed`)
+        }
+      }
+    }
+  }
+
+  // The keys a controller's context keeps from its camera's run with the capabilities block, which only a camera's context can hold.
+  private static keptCapabilityKeys({ controller, serviceMap }: ControllerContext): string[] {
+    return (controller instanceof CameraController)
+      ? controller.keptCapabilityKeys(serviceMap)
+      : []
+  }
+
+  /* Holds each camera an answer stated to a paired controller, and starts the wait for the removal of their kept Camera Capabilities services, or starts the
+   * running wait again: the services leave once the controllers have stopped reading. The timer is unref'd as the configuration pass's is, and an unpublish
+   * clears it.
+   */
+  private awaitCapabilityWithdrawal(stated: Map<ControllerContext, Accessory>): void {
+    for (const [context, accessory] of stated) {
+      this.statedCameras.set(context, accessory)
+    }
+
+    if (this.capabilityWithdrawalTimeout) {
+      this.capabilityWithdrawalTimeout.refresh()
+      return
+    }
+
+    this.capabilityWithdrawalTimeout = setTimeout(() => this.withdrawKeptCapabilities(), CAPABILITY_WITHDRAWAL_WAIT)
+    this.capabilityWithdrawalTimeout.unref()
+  }
+
+  /* Removes the kept Camera Capabilities service of each camera an answer stated that still keeps one, its context still the one configured on its
+   * accessory and that accessory still this one or bridged to it. A camera that began to keep one after the last answer is in no answer yet, and keeps it
+   * until a read states it. The key leaves the context's map before the service leaves the accessory, because a listener the removal reaches can replace
+   * the camera, which restores from that map. The removal asks for the configuration pass that raises the configuration number, and goes through no call
+   * into the controllers, since none is running when a timer fires. Each removal is a guarded call, because a throw out of a timer reaches nothing that can
+   * catch it and ends the process.
+   */
+  private withdrawKeptCapabilities(): void {
+    this.capabilityWithdrawalTimeout = undefined
+
+    for (const [context, accessory] of this.statedCameras) {
+      if (((accessory !== this) && (accessory.bridge !== this)) || (accessory.controllers[context.controller.controllerId()] !== context)) {
+        continue
+      }
+
+      callDelegate(() => {
+        for (const key of Accessory.keptCapabilityKeys(context)) {
+          const service = context.serviceMap[key]!
+
+          delete context.serviceMap[key]
+          accessory.removeService(service)
+        }
+      }, `[${accessory.displayName}] The removal of the kept Camera Capabilities service failed`)
+    }
+
+    this.statedCameras.clear()
   }
 
   /**
@@ -2179,7 +2306,16 @@ export class Accessory extends EventEmitter {
     const contactGetHandlers = now - this.lastAccessoriesRequest > 5_000 // we query the latest value if last /accessories was more than 5s ago
     this.lastAccessoriesRequest = now
 
-    this.toHAP(connection, contactGetHandlers, characteristic => this.mayRead(connection, characteristic)).then((value) => {
+    // Each camera the answer carries that keeps a Camera Capabilities service, noted as the build starts.
+    const stated = new Map<ControllerContext, Accessory>()
+
+    this.toHAP(connection, contactGetHandlers, characteristic => this.mayRead(connection, characteristic), stated).then((value) => {
+      // The answer states those cameras to a paired controller alone: insecure mode lets a client that never paired read, and a connection that closed while
+      // the answer was built, at an unpublish among them, is answered nothing.
+      if ((stated.size > 0) && connection.isAuthenticated()) {
+        this.awaitCapabilityWithdrawal(stated)
+      }
+
       callback(undefined, {
         accessories: value,
       })

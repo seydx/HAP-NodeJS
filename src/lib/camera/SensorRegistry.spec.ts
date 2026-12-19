@@ -1,7 +1,9 @@
-import type { CameraControllerOptions, CameraControllerState } from '../controller/index.js'
+import type { CameraControllerOptions, CameraControllerState, ControllerServiceMap } from '../controller/index.js'
 import type { SensorConfiguration } from './capabilities/cameraSensors.js'
 import type { CameraVideoSensor } from './StreamingOptions.js'
 import type { WebRTCStreamingOptions } from './WebRTCStreamManagement.js'
+
+import { Buffer } from 'node:buffer'
 
 import { describe, expect, it } from 'vitest'
 
@@ -328,6 +330,25 @@ describe('sensorRegistry', () => {
       expect(saved.getCharacteristic(Characteristic.Version).value).toBe('17.99')
       expect(saved.getCharacteristic(Characteristic.CameraCapabilitiesData).value)
         .toBe(registry.advertise().getCharacteristic(Characteristic.CameraCapabilitiesData).value)
+    })
+
+    it('restates a saved camera capabilities service for a camera without the block as listing no sensors, removing its manually disabled, and builds '
+      + 'none for a map without one, answering each map unchanged', () => {
+      const saved = new SensorRegistry([SENSOR_A]).advertise()
+      const withService: ControllerServiceMap = { [CAMERA_CAPABILITIES]: saved }
+      const without: ControllerServiceMap = {}
+
+      saved.setCharacteristic(Characteristic.Version, '1.0')
+      saved.getCharacteristic(Characteristic.ManuallyDisabled).updateValue(1)
+
+      expect(SensorRegistry.reconcileWithoutSensors(withService)).toBe(false)
+      expect(Object.keys(withService)).toEqual([CAMERA_CAPABILITIES])
+      expect(withService[CAMERA_CAPABILITIES]).toBe(saved)
+      expect(saved.getCharacteristic(Characteristic.Version).value).toBe('17.99')
+      expect(Buffer.from(saved.getCharacteristic(Characteristic.CameraCapabilitiesData).value as string, 'base64').toString('hex')).toBe('0101010200')
+      expect(saved.testCharacteristic(Characteristic.ManuallyDisabled)).toBe(false)
+      expect(SensorRegistry.reconcileWithoutSensors(without)).toBe(false)
+      expect(without).toEqual({})
     })
 
     it('constructs the camera capabilities service under its prefixed key and adopts a saved one', () => {

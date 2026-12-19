@@ -2728,7 +2728,7 @@ describe('webRTCStreamManagement', () => {
     })
 
     it('adopts a saved webrtc service with its streaming enabled, creates a missing one, and deletes a removed sensor\'s, keeping every key for a block '
-      + 'without the webrtc member and none without the block', () => {
+      + 'without the webrtc member and Camera Capabilities\' alone without the block', () => {
       const saved = savedMapOf(wiredCamera([FIRST_SENSOR, REMOVED_SENSOR]))
       const adopted = saved[FIRST_KEY]!
       adopted.updateCharacteristic(Characteristic.StreamingEnabled, false)
@@ -2759,7 +2759,7 @@ describe('webRTCStreamManagement', () => {
       const legacy = new CameraController(createCameraControllerOptions())
       cameras.push(legacy)
 
-      expect(prefixedKeys(legacy.initWithServices(savedMapOf(wiredCamera()))!)).toEqual([])
+      expect(prefixedKeys(legacy.initWithServices(savedMapOf(wiredCamera()))!)).toEqual([CAPABILITIES_KEY])
     })
 
     it('numbers a first publish\'s block in block order below every other service but the accessory information', () => {

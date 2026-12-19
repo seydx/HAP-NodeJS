@@ -111,6 +111,57 @@ describe('IdentifierCache', () => {
       const result = identifierCache.getIID('00', '11')
       expect(result).toEqual(2)
     })
+
+    it('writes each ID under the key existing installs hold: the accessory and the service, then the subtype and the characteristic where given', () => {
+      const identifierCache = createIdentifierCache()
+
+      identifierCache.getIID('00', '11')
+      identifierCache.getIID('00', '11', 'subtype')
+      identifierCache.getIID('00', '11', 'subtype', '99')
+      identifierCache.getIID('00', '11', undefined, '99')
+
+      expect(Object.keys(identifierCache._cache).filter(key => !key.endsWith('nextIID'))).toEqual([
+        '00|11',
+        '00|11|subtype',
+        '00|11|subtype|99',
+        '00|11|99',
+      ])
+    })
+  })
+
+  describe('#holdsService()', () => {
+    it('answers the key getIID writes for an accessory\'s service with no subtype, and that accessory\'s alone', () => {
+      const identifierCache = createIdentifierCache()
+
+      expect(identifierCache.holdsService('00', '11')).toBe(false)
+
+      identifierCache.getIID('00', '11')
+
+      expect(identifierCache.holdsService('00', '11')).toBe(true)
+      expect(identifierCache.holdsService('01', '11')).toBe(false)
+    })
+
+    it('answers nothing for the keys of a service with a subtype and of its characteristic', () => {
+      const identifierCache = createIdentifierCache()
+
+      identifierCache.getIID('00', '11', 'subtype')
+      identifierCache.getIID('00', '11', 'subtype', '99')
+
+      expect(identifierCache.holdsService('00', '11')).toBe(false)
+    })
+
+    it('marks nothing used inside a pass, which expires the key it read', () => {
+      const identifierCache = createIdentifierCache()
+
+      identifierCache.getIID('00', '11')
+      identifierCache.startTrackingUsage()
+
+      expect(identifierCache.holdsService('00', '11')).toBe(true)
+
+      identifierCache.stopTrackingUsageAndExpireUnused()
+
+      expect(identifierCache.holdsService('00', '11')).toBe(false)
+    })
   })
 
   describe('#save()', () => {

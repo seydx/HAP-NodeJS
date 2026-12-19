@@ -1,6 +1,6 @@
-import type { Buffer } from 'node:buffer'
-
 import type { CameraVideoQuality } from './streamTiers.js'
+
+import { Buffer } from 'node:buffer'
 
 import { encode } from '../../util/tlv.js'
 import { CAMERA_VIDEO_QUALITY_VALUES } from './streamTiers.js'
@@ -62,7 +62,8 @@ const ContributingSensorTypes = {
 
 /**
  * The specification version a camera's Version characteristics carry, beside Camera Capabilities and every other service that names it. A hub reads the
- * Camera Capabilities service with this version as the sign that the camera implements the specification.
+ * Camera Capabilities service with this version as the sign that the camera implements the specification, and a value that lists no video sensors
+ * states that the camera has none to offer.
  */
 export const CAMERA_SPECIFICATION_VERSION = '17.99'
 
@@ -301,9 +302,15 @@ function decodeContributingSensor(buffer: Buffer): ContributingSensor {
  * @returns The base64 characteristic value.
  */
 export function encodeCameraCapabilities(payload: CameraCapabilitiesPayload): string {
+  // A value that lists no sensors carries a Camera Sensors item of zero length. The TLV encoder writes an empty list as one empty Sensor Configuration
+  // item, which states one sensor with none of its fields rather than no sensor at all.
+  const cameraSensors = payload.cameraSensors.length > 0
+    ? encode(CameraSensorsTypes.CAMERA_SENSORS, payload.cameraSensors.map(encodeSensorConfiguration))
+    : Buffer.alloc(0)
+
   return encode(
     CameraCapabilitiesTypes.VERSION, writeUInt8(payload.version),
-    CameraCapabilitiesTypes.CAMERA_SENSORS, encode(CameraSensorsTypes.CAMERA_SENSORS, payload.cameraSensors.map(encodeSensorConfiguration)),
+    CameraCapabilitiesTypes.CAMERA_SENSORS, cameraSensors,
   ).toString('base64')
 }
 

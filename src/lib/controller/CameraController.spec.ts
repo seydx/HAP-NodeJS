@@ -241,6 +241,76 @@ describe('CameraController', () => {
     })
   })
 
+  // The service map a camera with the block constructs, which holds its Camera Capabilities service, the camera torn down as the row ends.
+  function modernMap(): { camera: CameraController, map: CameraControllerServiceMap } {
+    const camera = new CameraController(bufferCamera().options)
+
+    onTestFinished(() => camera.handleControllerRemoved())
+
+    return {
+      camera,
+      map: savedMapOf(camera),
+    }
+  }
+
+  describe('keptCapabilityKeys', () => {
+    it('answers no key for a camera with the block, whose map holds its Camera Capabilities service', () => {
+      const { camera, map } = modernMap()
+
+      expect(map['cameraCapabilities:cameraCapabilities']).toBeInstanceOf(Service.CameraCapabilities)
+      expect(camera.keptCapabilityKeys(map)).toEqual([])
+    })
+
+    it('answers the Camera Capabilities key for a camera without the block whose map holds the service', () => {
+      const { map } = modernMap()
+
+      expect(new CameraController(createCameraControllerOptions()).keptCapabilityKeys(map)).toEqual(['cameraCapabilities:cameraCapabilities'])
+    })
+
+    it('answers no key for a camera without the block whose map holds no Camera Capabilities service', () => {
+      const legacy = new CameraController(createCameraControllerOptions())
+
+      expect(legacy.keptCapabilityKeys(savedMapOf(legacy))).toEqual([])
+    })
+  })
+
+  describe('buildKeptCapabilities', () => {
+    it('builds for a camera without the block the Camera Capabilities service listing no video sensors at the specification version, on the definition\'s '
+      + 'characteristics alone and under its key in the map handed, which then leads with it', () => {
+      const legacy = new CameraController(createCameraControllerOptions())
+      const map = savedMapOf(legacy)
+      const keys = Object.keys(map)
+      const service = legacy.buildKeptCapabilities(map)
+
+      expect(service).toBeInstanceOf(Service.CameraCapabilities)
+      expect(map['cameraCapabilities:cameraCapabilities']).toBe(service)
+      expect(Object.keys(map)).toEqual(['cameraCapabilities:cameraCapabilities', ...keys])
+      expect(service!.getCharacteristic(Characteristic.Version).value).toBe('17.99')
+      expect(service!.getCharacteristic(Characteristic.CameraCapabilitiesData).value).toBe(Buffer.from('0101010200', 'hex').toString('base64'))
+      expect(service!.characteristics.map(characteristic => characteristic.UUID))
+        .toEqual(new Service.CameraCapabilities('', '').characteristics.map(characteristic => characteristic.UUID))
+      expect(legacy.keptCapabilityKeys(map)).toEqual(['cameraCapabilities:cameraCapabilities'])
+    })
+
+    it('builds nothing for a camera with the block, and leaves the map as it was handed', () => {
+      const { camera } = modernMap()
+      const legacy = new CameraController(createCameraControllerOptions())
+      const map = savedMapOf(legacy)
+      const entries = Object.entries(map)
+
+      expect(camera.buildKeptCapabilities(map)).toBeUndefined()
+      expect(Object.entries(map)).toEqual(entries)
+    })
+
+    it('builds nothing for a camera without the block whose map holds a Camera Capabilities service, and leaves the map as it was handed', () => {
+      const { map } = modernMap()
+      const entries = Object.entries(map)
+
+      expect(new CameraController(createCameraControllerOptions()).buildKeptCapabilities(map)).toBeUndefined()
+      expect(Object.entries(map)).toEqual(entries)
+    })
+  })
+
   describe('retrieveEventTriggerOptions', () => {
     it('with motion service', () => {
       // @ts-expect-error (private access)
@@ -497,6 +567,10 @@ describe('CameraController', () => {
     ]
     const CONFIGURATION_IDS = CONFIGURATION_TYPES.map(({ UUID }) => `${Service.CameraRecordingManagement.UUID}|${UUID}`)
 
+    // The Camera Capabilities service's key, and the value it carries on a camera without the block: the version and a Camera Sensors item of zero length.
+    const CAMERA_CAPABILITIES = 'cameraCapabilities:cameraCapabilities'
+    const NO_SENSORS = Buffer.from('0101010200', 'hex').toString('base64')
+
     // The keys of the camera's service map an accessory saved, the camera being its one controller.
     function savedKeysOf(accessory: Accessory): string[] {
       return Object.keys(Accessory.serialize(accessory).controllers![0].services)
@@ -507,6 +581,11 @@ describe('CameraController', () => {
       const highest = Math.max(...Object.values(held))
 
       return Object.entries(numbers).every(([id, number]) => (id in held) || (number > highest))
+    }
+
+    // The numbers an accessory holds under its Camera Capabilities service: the service's own and each of its characteristics'.
+    function capabilityNumbersOf(accessory: Accessory): Record<string, number> {
+      return Object.fromEntries(Object.entries(numbersOf(accessory)).filter(([id]) => id.startsWith(Service.CameraCapabilities.UUID)))
     }
 
     function motionCharacteristicsOf(accessory: Accessory): boolean[] {
@@ -617,10 +696,10 @@ describe('CameraController', () => {
         : [first.afterPass, first.afterPass + 1])
     })
 
-    it.each(ORDERS)('drops the block of a camera restored without it and builds legacy streams and the sensor it creates above every number held, '
-      + 'keeping every number held under an id it still carries, the recording service regaining the configuration\'s characteristics, the motion sensor '
-      + 'losing the block\'s characteristics, the block\'s saved slices and its provisioning record\'s marks carried and the configuration number raised '
-      + 'once, the camera configured %s', async (_, configure) => {
+    it.each(ORDERS)('drops every service of the block but Camera Capabilities from a camera restored without it and builds legacy streams and the sensor '
+      + 'it creates above every number held, keeping every number held under an id it still carries, the recording service regaining the configuration\'s '
+      + 'characteristics, the motion sensor losing the block\'s characteristics, the block\'s saved slices and its provisioning record\'s marks carried and '
+      + 'the configuration number raised once, the camera configured %s', async (_, configure) => {
       const harness = restartHarness()
       const block = blockCamera(false)
       const first = await harness.run(block, configure, (accessory) => {
@@ -646,9 +725,9 @@ describe('CameraController', () => {
       expect(slices.multiTierStreamManagements).toMatchObject({
         [FIRST_VIDEO_SENSOR.uuid.toLowerCase()]: { streamingEnabled: false },
       })
-      expect(blockIds.length).toBeGreaterThan(0)
-      expect(savedKeysOf(second.accessory).filter(key => key.startsWith('cameraCapabilities:'))).toEqual([])
-      expect(blockIds.filter(id => second.accessory.services.some(service => service.getServiceId() === id))).toEqual([])
+      expect(blockIds.length).toBeGreaterThan(1)
+      expect(savedKeysOf(second.accessory).filter(key => key.startsWith('cameraCapabilities:'))).toEqual([CAMERA_CAPABILITIES])
+      expect(blockIds.filter(id => second.accessory.services.some(service => service.getServiceId() === id))).toEqual([savedServices[CAMERA_CAPABILITIES]])
       expect(legacy.streamManagements.map(stream => stream.getService().iid! > Math.max(...Object.values(held)))).toEqual([true, true])
       expect(second.accessory.services).toContain(legacy.occupancyService)
       expect(legacy.occupancyService!.iid).toBeGreaterThan(Math.max(...Object.values(held)))
@@ -662,6 +741,82 @@ describe('CameraController', () => {
       expect([second.atPublish, second.afterPass]).toEqual(configure === 'before'
         ? [first.afterPass + 1, first.afterPass + 1]
         : [first.afterPass, first.afterPass + 1])
+    })
+
+    it.each(ORDERS)('keeps the Camera Capabilities service of a camera restored without the block at every number it held, listing no video sensors at '
+      + 'the specification version without the Manually Disabled its plugin gave it, the map leading with its key and holding no other key of the block, the '
+      + 'camera configured %s', async (_, configure) => {
+      const harness = restartHarness()
+      const first = await harness.run(blockCamera(false), configure, (accessory) => {
+        accessory.getService(Service.CameraCapabilities)!.getCharacteristic(Characteristic.ManuallyDisabled)
+      })
+      const held = capabilityNumbersOf(first.accessory)
+      const manuallyDisabled = `${first.accessory.getService(Service.CameraCapabilities)!.getServiceId()}|${Characteristic.ManuallyDisabled.UUID}`
+      const second = await harness.run(legacyCamera(false), configure)
+      const kept = second.accessory.getService(Service.CameraCapabilities)
+
+      expect(Object.keys(held)).toContain(manuallyDisabled)
+      expect(capabilityNumbersOf(second.accessory)).toEqual(Object.fromEntries(Object.entries(held).filter(([id]) => id !== manuallyDisabled)))
+      expect(kept?.getCharacteristic(Characteristic.CameraCapabilitiesData).value).toBe(NO_SENSORS)
+      expect(kept?.getCharacteristic(Characteristic.Version).value).toBe('17.99')
+      expect(kept?.testCharacteristic(Characteristic.ManuallyDisabled)).toBe(false)
+      expect(savedKeysOf(second.accessory)[0]).toBe(CAMERA_CAPABILITIES)
+      expect(savedKeysOf(second.accessory).filter(key => key.startsWith('cameraCapabilities:'))).toEqual([CAMERA_CAPABILITIES])
+    })
+
+    it.each(ORDERS)('moves nothing at a later restore without the block, the kept Camera Capabilities service, the map, every number and the configuration '
+      + 'number standing and a Motion Enabled the plugin gave its motion sensor kept, the camera configured %s', async (_, configure) => {
+      const harness = restartHarness()
+
+      await harness.run(blockCamera(false), configure)
+
+      const returned = await harness.run(legacyCamera(false), configure, (accessory) => {
+        accessory.getService(Service.MotionSensor)!.addCharacteristic(Characteristic.MotionEnabled)
+      })
+      const again = await harness.run(legacyCamera(false), configure)
+
+      expect(savedKeysOf(returned.accessory).filter(key => key.startsWith('cameraCapabilities:'))).toEqual([CAMERA_CAPABILITIES])
+      expect(savedKeysOf(again.accessory)).toEqual(savedKeysOf(returned.accessory))
+      expect(numbersOf(again.accessory)).toEqual(numbersOf(returned.accessory))
+      expect(motionCharacteristicsOf(again.accessory)).toEqual([false, true])
+      expect([again.atPublish, again.afterPass]).toEqual([returned.afterPass, returned.afterPass])
+    })
+
+    it.each(ORDERS)('adopts the kept Camera Capabilities service at every number it held for a camera restored with the block after a restore without it, '
+      + 'listing its video sensors again, the camera configured %s', async (_, configure) => {
+      const harness = restartHarness()
+      const first = await harness.run(blockCamera(false), configure)
+      const advertised = first.accessory.getService(Service.CameraCapabilities)!
+
+      await harness.run(legacyCamera(false), configure)
+
+      const back = await harness.run(blockCamera(false), configure)
+
+      expect(capabilityNumbersOf(back.accessory)).toEqual(capabilityNumbersOf(first.accessory))
+      expect(back.accessory.getService(Service.CameraCapabilities)!.getCharacteristic(Characteristic.CameraCapabilitiesData).value)
+        .toBe(advertised.getCharacteristic(Characteristic.CameraCapabilitiesData).value)
+    })
+
+    it.each(ORDERS)('builds no Camera Capabilities service for a legacy camera never run with the block and moves nothing of its map at a restart, the '
+      + 'camera configured %s', async (_, configure) => {
+      const harness = restartHarness()
+      const first = await harness.run(legacyCamera(false), configure)
+      const second = await harness.run(legacyCamera(false), configure)
+
+      expect([first, second].map(({ accessory }) => accessory.getService(Service.CameraCapabilities))).toEqual([undefined, undefined])
+      expect(savedKeysOf(first.accessory)).toEqual([
+        'microphone',
+        'speaker',
+        'motionService',
+        'cameraEventRecordingManagement',
+        'cameraOperatingMode',
+        'dataStreamTransportManagement',
+        'streamManagement0',
+        'streamManagement1',
+      ])
+      expect(savedKeysOf(second.accessory)).toEqual(savedKeysOf(first.accessory))
+      expect(numbersOf(second.accessory)).toEqual(numbersOf(first.accessory))
+      expect([second.atPublish, second.afterPass]).toEqual([first.afterPass, first.afterPass])
     })
 
     it.each(ORDERS)('writes nothing to the provisioning record of a camera never run with the block, the camera configured %s', async (_, configure) => {

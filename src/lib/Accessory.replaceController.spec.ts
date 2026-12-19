@@ -211,6 +211,14 @@ function standingOf(accessory: Accessory): Controller | undefined {
   return controllers.camera?.controller
 }
 
+// The keys under the capability prefix of the service map of the controller standing on an accessory under the camera's id.
+function capabilityKeysOf(accessory: Accessory): string[] {
+  // @ts-expect-error: private access
+  const controllers: Record<ControllerIdentifier, { serviceMap: ControllerServiceMap }> = accessory.controllers
+
+  return Object.keys(controllers.camera.serviceMap).filter(key => key.startsWith('cameraCapabilities:'))
+}
+
 // The message a call throws, or none.
 function attempt(call: () => void): string | undefined {
   try {
@@ -375,6 +383,62 @@ describe('Accessory.replaceController', () => {
       expect(accessory.getService(Service.Doorbell)).toBeUndefined()
       expect(numbersOf(accessory)).toEqual(numbers)
       expect(standingOf(accessory)).toBe(again)
+    })
+
+    it.each(['alone', 'bridged'] as const)('keeps the Camera Capabilities service of a modern camera %s replaced by a legacy camera at its instance ID, '
+      + 'listing no video sensors, and drops every other service of the block', async (topology) => {
+      const { accessory, host } = hosted(topology)
+      const first = modern()
+
+      accessory.configureController(first.camera)
+      await publish(host, username())
+
+      const advertised = accessory.getService(Service.CameraCapabilities)!
+      const number = advertised.iid
+      const replacement = legacy()
+
+      expect(capabilityKeysOf(accessory).length).toBeGreaterThan(1)
+
+      accessory.replaceController(first.camera, replacement)
+      await settle()
+
+      const kept = accessory.getService(Service.CameraCapabilities)
+
+      expect(standingOf(accessory)).toBe(replacement)
+      expect(capabilityKeysOf(accessory)).toEqual(['cameraCapabilities:cameraCapabilities'])
+      expect(kept).toBe(advertised)
+      expect(kept?.iid).toBe(number)
+      expect(Buffer.from(advertised.getCharacteristic(Characteristic.CameraCapabilitiesData).value as string, 'base64').toString('hex')).toBe('0101010200')
+      expect(accessory.getService(Service.CameraGlobalOperatingMode)).toBeUndefined()
+    })
+
+    it.each(['alone', 'bridged'] as const)('adopts the kept Camera Capabilities service at its instance ID for a modern camera %s replacing a legacy camera '
+      + 'that replaced a modern one, listing its video sensors again', async (topology) => {
+      const { accessory, host } = hosted(topology)
+      const first = modern()
+
+      accessory.configureController(first.camera)
+      await publish(host, username())
+
+      const advertised = accessory.getService(Service.CameraCapabilities)!
+      const number = advertised.iid
+      const value = advertised.getCharacteristic(Characteristic.CameraCapabilitiesData).value
+      const returned = legacy()
+      const back = modern()
+
+      accessory.replaceController(first.camera, returned)
+      await settle()
+
+      expect(attempt(() => accessory.replaceController(returned, back.camera))).toBeUndefined()
+      await settle()
+
+      const adopted = accessory.getService(Service.CameraCapabilities)
+
+      expect(standingOf(accessory)).toBe(back.camera)
+      expect(capabilityKeysOf(accessory).length).toBeGreaterThan(1)
+      expect(adopted).toBe(advertised)
+      expect(adopted?.iid).toBe(number)
+      expect(advertised.getCharacteristic(Characteristic.CameraCapabilitiesData).value).toBe(value)
     })
   })
 

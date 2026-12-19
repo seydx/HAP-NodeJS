@@ -168,6 +168,7 @@ All notable changes to `@homebridge/hap-nodejs` will be documented in this file.
 - fix(camera): send the resolutions Apple requires first where a legacy camera's list is too long for Apple's devices to read in full, and warn of the ones they do not read (#1188) (@hjdhjd)
 - feat(camera): record every video sensor that has a tier to record, each clip naming its sensor, and answer a snapshot from the sensor a hub names (#1188) (@hjdhjd)
 - docs(guides): state how a camera of more than one video sensor is shown, viewed and recorded on iOS 27.3, and how to leave a sensor out (#1188) (@hjdhjd)
+- fix(camera): keep Camera Capabilities on a camera changed from the modern form to the legacy form, listing no video sensors, until its controllers have read it
 
 ### Homebridge Dependencies
 

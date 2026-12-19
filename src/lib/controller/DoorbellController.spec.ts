@@ -4,7 +4,14 @@ import { Buffer } from 'node:buffer'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { createCameraControllerOptions, MockDelegate } from '../../test-utils/cameraFixtures.js'
+import {
+  capabilitiesCameraOptions,
+  createCameraControllerOptions,
+  FIRST_VIDEO_SENSOR,
+  idleStreaming,
+  MockDelegate,
+  restartHarness,
+} from '../../test-utils/cameraFixtures.js'
 import { Accessory, AccessoryEventTypes } from '../Accessory.js'
 import { EventTriggerOption } from '../camera/index.js'
 import { Characteristic, CharacteristicEventTypes } from '../Characteristic.js'
@@ -77,6 +84,33 @@ describe('DoorbellController', () => {
     doorbell.ringDoorbell()
 
     expect(rings).toEqual([Characteristic.ProgrammableSwitchEvent.SINGLE_PRESS])
+  })
+
+  it.each(['before', 'after'] as const)('keeps the Camera Capabilities service of a doorbell restored without the block, listing no video sensors beside '
+    + 'its Doorbell, and adopts it at its number for the doorbell restored with the block again, the doorbell configured %s its publish', async (configure) => {
+    const harness = restartHarness()
+    const modern = (): DoorbellController => new DoorbellController(capabilitiesCameraOptions({
+      streaming: idleStreaming(),
+      videoSensors: [FIRST_VIDEO_SENSOR],
+    }))
+    // The keys under the capability prefix of the doorbell's saved service map.
+    const capabilityKeysOf = (accessory: Accessory): string[] => Object.keys(Accessory.serialize(accessory).controllers![0].services)
+      .filter(key => key.startsWith('cameraCapabilities:'))
+
+    const first = await harness.run(modern(), configure)
+    const advertised = first.accessory.getService(Service.CameraCapabilities)!
+    const returned = await harness.run(new DoorbellController(createCameraControllerOptions()), configure)
+    const kept = returned.accessory.getService(Service.CameraCapabilities)
+    const back = await harness.run(modern(), configure)
+    const again = back.accessory.getService(Service.CameraCapabilities)
+
+    expect(capabilityKeysOf(first.accessory).length).toBeGreaterThan(1)
+    expect(capabilityKeysOf(returned.accessory)).toEqual(['cameraCapabilities:cameraCapabilities'])
+    expect(kept?.iid).toBe(advertised.iid)
+    expect(Buffer.from(kept?.getCharacteristic(Characteristic.CameraCapabilitiesData).value as string, 'base64').toString('hex')).toBe('0101010200')
+    expect(returned.accessory.getService(Service.Doorbell)).toBeDefined()
+    expect(again?.iid).toBe(advertised.iid)
+    expect(again?.getCharacteristic(Characteristic.CameraCapabilitiesData).value).toBe(advertised.getCharacteristic(Characteristic.CameraCapabilitiesData).value)
   })
 
   it('reports a Programmable Switch Event listener\'s throw at a ring as its warning, and returns', () => {

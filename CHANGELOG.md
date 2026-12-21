@@ -2,7 +2,7 @@
 
 All notable changes to `@homebridge/hap-nodejs` will be documented in this file. This project tries to adhere to [Semantic Versioning](http://semver.org/).
 
-## v2.4.0 (2026-12-17)
+## v2.4.0 (2026-12-19)
 
 ### ⚠️ Upgrade notes
 
